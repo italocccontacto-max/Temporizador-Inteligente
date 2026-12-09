@@ -55,6 +55,9 @@ abstract class MetricsDatabase : RoomDatabase() {
 private val Context.metricsStore by preferencesDataStore("metrics_preferences")
 private val LOCAL_COLLECTION = booleanPreferencesKey("local_collection_enabled")
 
+private fun observeLocalCollection(context: Context): Flow<Boolean> =
+    context.metricsStore.data.map { it[LOCAL_COLLECTION] ?: false }
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,7 +72,7 @@ private fun MetricsScreen() {
     val db = remember { MetricsDatabase.get(context) }
     val scope = rememberCoroutineScope()
     var events by remember { mutableStateOf(emptyList<MetricEvent>()) }
-    val enabled by context.metricsStore.data.map { it[LOCAL_COLLECTION] ?: false }.collectAsState(initial = false)
+    val enabled by observeLocalCollection(context).collectAsState(initial = false)
     LaunchedEffect(db) { db.dao().observe().collect { events = it } }
     val blocked = events.count { it.type == "APP_BLOCKED" }
 

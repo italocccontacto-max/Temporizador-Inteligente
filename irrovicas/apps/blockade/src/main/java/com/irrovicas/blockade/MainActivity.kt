@@ -53,6 +53,9 @@ object RestrictionResolver {
 private val Context.blockadeStore by preferencesDataStore("blockade_preferences")
 private val SHOW_NOTICE = booleanPreferencesKey("show_foundation_notice")
 
+private fun observeFoundationNotice(context: Context): Flow<Boolean> =
+    context.blockadeStore.data.map { it[SHOW_NOTICE] ?: true }
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,7 +72,7 @@ private fun BlockadeScreen() {
     var rules by remember { mutableStateOf(emptyList<DraftRule>()) }
     var title by remember { mutableStateOf("") }
     var target by remember { mutableStateOf("") }
-    val showNotice by context.blockadeStore.data.map { it[SHOW_NOTICE] ?: true }.collectAsState(initial = true)
+    val showNotice by observeFoundationNotice(context).collectAsState(initial = true)
 
     LaunchedEffect(db) { db.dao().observe().collect { rules = it } }
 

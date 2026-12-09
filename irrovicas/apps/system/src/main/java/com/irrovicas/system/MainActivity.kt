@@ -47,6 +47,9 @@ abstract class SystemDatabase : RoomDatabase() {
 private val Context.systemStore by preferencesDataStore("system_preferences")
 private val COMPACT = booleanPreferencesKey("compact_mode")
 
+private fun observeCompactMode(context: Context): Flow<Boolean> =
+    context.systemStore.data.map { it[COMPACT] ?: false }
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,7 +66,7 @@ private fun SystemScreen() {
     var items by remember { mutableStateOf(emptyList<Principle>()) }
     var title by remember { mutableStateOf("") }
     var statement by remember { mutableStateOf("") }
-    val compact by context.systemStore.data.map { it[COMPACT] ?: false }.collectAsState(initial = false)
+    val compact by observeCompactMode(context).collectAsState(initial = false)
 
     LaunchedEffect(db) { db.dao().observePrinciples().collect { items = it } }
 
