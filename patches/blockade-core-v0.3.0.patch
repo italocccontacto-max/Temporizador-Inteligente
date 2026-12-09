@@ -1,0 +1,435 @@
+--- a/irrovicas/README.md
++++ b/irrovicas/README.md
+@@ -10,9 +10,11 @@
+ | BLOCKADE | Motor de reglas, destinos, horarios, condiciones, resolución de conflictos y Room v2. No ejecuta enforcement Android todavía. | `com.irrovicas.blockade` |
+ | METRICS | Eventos locales de demostración; captura desactivada por defecto. | `com.irrovicas.metrics` |
+ 
+-## BLOCKADE Core 0.2.0
++## BLOCKADE Core 0.3.0
+ 
+ - CRUD local de reglas con destinos de aplicación, sitio web, palabra clave y contenido.
++- `TargetMatcher` compara destinos configurados con observaciones explícitas; no consulta el dispositivo por sí mismo.
++- Coincidencia exacta de paquetes, dominios/subdominios con límites de host, URL y contenido; los modos distintos conservan claves distintas.
+ - Estados Borrador, Activa y Pausada.
+ - Horarios recurrentes por día/hora, incluidos intervalos que cruzan medianoche.
+ - Evaluador de reglas independiente de Compose, con condiciones AND.
+@@ -20,7 +22,7 @@
+ - Resolución determinista: gana la restricción de mayor severidad; Allowlist se calcula sobre destinos conocidos.
+ - Room v1→v2 no destructivo; los antiguos borradores se conservan como reglas en Borrador.
+ 
+-**Límite importante:** el motor calcula qué reglas coinciden; esta versión no bloquea aplicaciones, webs, contenido o notificaciones. No consulta Usage Stats, no activa Accesibilidad, no registra una VPN ni lee actividad real del dispositivo.
++**Límite importante:** el motor calcula qué reglas coinciden con un destino que otra capa le entrega; esta versión no obtiene observaciones Android ni bloquea aplicaciones, webs, contenido o notificaciones. No consulta Usage Stats, no activa Accesibilidad, no registra una VPN ni lee actividad real del dispositivo.
+ 
+ SYSTEM Decisiones, Protocolos, Ejecución, Archivo y Conocimiento mantienen CRUD genérico inicial; no se presentan como motores especializados completos.
+ 
+--- a/irrovicas/apps/blockade/build.gradle.kts
++++ b/irrovicas/apps/blockade/build.gradle.kts
+@@ -10,8 +10,8 @@
+         applicationId = "com.irrovicas.blockade"
+         minSdk = 35
+         targetSdk = 37
+-        versionCode = 2
+-        versionName = "0.2.0"
++        versionCode = 3
++        versionName = "0.3.0"
+     }
+     buildFeatures { compose = true }
+     compileOptions {
+--- a/irrovicas/apps/blockade/src/main/java/com/irrovicas/blockade/domain/BlockadeDomain.kt
++++ b/irrovicas/apps/blockade/src/main/java/com/irrovicas/blockade/domain/BlockadeDomain.kt
+@@ -33,18 +33,10 @@
+     }
+ 
+     val canonicalValue: String
+-        get() = when (type) {
+-            TargetType.WEBSITE -> value.trim()
+-                .lowercase()
+-                .removePrefix("https://")
+-                .removePrefix("http://")
+-                .removePrefix("www.")
+-                .trimEnd('/')
+-            TargetType.APPLICATION -> value.trim().lowercase()
+-            TargetType.KEYWORD, TargetType.CONTENT -> value.trim().lowercase()
+-        }
+-
+-    val key: String get() = "${type.name}:$canonicalValue"
++        get() = TargetMatcher.canonicalValue(this)
++
++    /** Includes the matching strategy where it changes target identity. */
++    val key: String get() = TargetMatcher.targetKey(this)
+ }
+ 
+ enum class RuleStatus(val label: String) {
+@@ -248,6 +240,18 @@
+         }
+     }
+ 
++    /**
++     * Resolves restrictions only for one explicitly supplied observation.
++     * The observation must come from a caller; this method never reads the device.
++     */
++    fun resolveForObservedTarget(
++        rules: List<BlockRule>,
++        schedules: List<BlockSchedule>,
++        context: EvaluationContext,
++        observed: ObservedTarget,
++    ): List<EffectiveRestriction> = resolve(rules, schedules, context)
++        .filter { restriction -> TargetMatcher.matches(restriction.target, observed) }
++
+     fun resolve(
+         rules: List<BlockRule>,
+         schedules: List<BlockSchedule>,
+--- /dev/null
++++ b/irrovicas/apps/blockade/src/main/java/com/irrovicas/blockade/domain/TargetMatcher.kt
+@@ -0,0 +1,151 @@
++package com.irrovicas.blockade.domain
++
++import java.net.IDN
++import java.net.URI
++import java.util.Locale
++
++/** A value reported by a future, explicitly enabled source adapter. */
++data class ObservedTarget(
++    val type: TargetType,
++    val value: String,
++) {
++    init {
++        require(value.isNotBlank()) { "El destino observado no puede estar vacío." }
++    }
++}
++
++/**
++ * Deterministic target matching. This class is deliberately pure: it does not
++ * inspect installed apps, browser traffic, screen contents or Android state.
++ */
++object TargetMatcher {
++    fun matches(configured: BlockTarget, observed: ObservedTarget): Boolean {
++        return when (configured.type) {
++            TargetType.APPLICATION -> observed.type == TargetType.APPLICATION &&
++                normalizePackage(configured.value) == normalizePackage(observed.value)
++
++            TargetType.WEBSITE -> {
++                if (observed.type != TargetType.WEBSITE) return false
++                val observedAddress = WebAddress.parse(observed.value) ?: return false
++                when (configured.matchMode) {
++                    TargetMatchMode.EXACT -> {
++                        val configuredAddress = WebAddress.parse(configured.value) ?: return false
++                        configuredAddress.exactKey == observedAddress.exactKey
++                    }
++                    TargetMatchMode.DOMAIN -> {
++                        val configuredAddress = WebAddress.parse(configured.value) ?: return false
++                        domainMatches(configuredAddress.host, observedAddress.host)
++                    }
++                    TargetMatchMode.URL_ANYWHERE -> {
++                        val needle = normalizeUrlFragment(configured.value)
++                        needle.isNotEmpty() && observedAddress.searchableUrl.contains(needle)
++                    }
++                }
++            }
++
++            TargetType.KEYWORD -> when (configured.matchMode) {
++                TargetMatchMode.EXACT -> observed.type in setOf(TargetType.KEYWORD, TargetType.CONTENT) &&
++                    normalizeText(configured.value) == normalizeText(observed.value)
++
++                TargetMatchMode.DOMAIN -> {
++                    if (observed.type != TargetType.WEBSITE) return false
++                    val expectedDomain = WebAddress.parse(configured.value)?.host ?: return false
++                    val actualHost = WebAddress.parse(observed.value)?.host ?: return false
++                    domainMatches(expectedDomain, actualHost)
++                }
++
++                TargetMatchMode.URL_ANYWHERE -> {
++                    if (observed.type != TargetType.WEBSITE) return false
++                    val needle = normalizeText(configured.value)
++                    val observedUrl = WebAddress.parse(observed.value)?.searchableUrl ?: return false
++                    needle.isNotEmpty() && observedUrl.contains(needle)
++                }
++            }
++
++            TargetType.CONTENT -> observed.type == TargetType.CONTENT &&
++                normalizeText(configured.value) == normalizeText(observed.value)
++        }
++    }
++
++    /** Canonical key value; invalid website input is preserved in a safe, stable form. */
++    internal fun canonicalValue(target: BlockTarget): String = when (target.type) {
++        TargetType.APPLICATION -> normalizePackage(target.value)
++        TargetType.WEBSITE -> when (target.matchMode) {
++            TargetMatchMode.DOMAIN -> WebAddress.parse(target.value)?.host
++                ?: normalizeText(target.value).removePrefix("https://").removePrefix("http://")
++            TargetMatchMode.EXACT -> WebAddress.parse(target.value)?.exactKey
++                ?: normalizeText(target.value).removePrefix("https://").removePrefix("http://").trimEnd('/')
++            TargetMatchMode.URL_ANYWHERE -> normalizeUrlFragment(target.value)
++        }
++        TargetType.KEYWORD, TargetType.CONTENT -> normalizeText(target.value)
++    }
++
++    internal fun targetKey(target: BlockTarget): String {
++        val modeSuffix = when {
++            target.type == TargetType.WEBSITE && target.matchMode != TargetMatchMode.EXACT -> ":${target.matchMode.name}"
++            target.type == TargetType.KEYWORD && target.matchMode != TargetMatchMode.EXACT -> ":${target.matchMode.name}"
++            else -> ""
++        }
++        return "${target.type.name}:${canonicalValue(target)}$modeSuffix"
++    }
++
++    private fun normalizePackage(value: String): String = value.trim().lowercase(Locale.ROOT)
++
++    private fun normalizeText(value: String): String = value.trim().lowercase(Locale.ROOT)
++        .replace(Regex("\\s+"), " ")
++
++    private fun normalizeUrlFragment(value: String): String = value.trim()
++        .lowercase(Locale.ROOT)
++        .replace(Regex("^[a-z][a-z0-9+.-]*://"), "")
++        .removePrefix("www.")
++        .trimEnd('/')
++
++    private fun domainMatches(expectedDomain: String, observedHost: String): Boolean =
++        observedHost == expectedDomain || observedHost.endsWith(".$expectedDomain")
++
++    private data class WebAddress(
++        val host: String,
++        val exactKey: String,
++        val searchableUrl: String,
++    ) {
++        companion object {
++            fun parse(rawValue: String): WebAddress? = runCatching {
++                val raw = rawValue.trim()
++                if (raw.isEmpty()) return null
++                val candidate = if (SCHEME_REGEX.containsMatchIn(raw)) raw else "https://$raw"
++                val uri = URI(candidate).normalize()
++                val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return null
++                if (scheme != "http" && scheme != "https") return null
++                if (uri.rawUserInfo != null) return null
++
++                val hostFromUri = uri.host ?: return null
++                val asciiHost = IDN.toASCII(hostFromUri.trimEnd('.'), IDN.USE_STD3_ASCII_RULES)
++                    .lowercase(Locale.ROOT)
++                    .removePrefix("www.")
++                if (asciiHost.isBlank() || asciiHost.startsWith('.') || asciiHost.endsWith('.')) return null
++
++                val port = uri.port
++                if (port !in -1..65535) return null
++                val effectivePort = when {
++                    scheme == "http" && port == 80 -> -1
++                    scheme == "https" && port == 443 -> -1
++                    else -> port
++                }
++                val authority = asciiHost + if (effectivePort == -1) "" else ":$effectivePort"
++                val path = (uri.rawPath ?: "/").ifEmpty { "/" }.let { rawPath ->
++                    if (rawPath.length > 1) rawPath.trimEnd('/').ifEmpty { "/" } else rawPath
++                }
++                val query = uri.rawQuery?.let { "?$it" }.orEmpty()
++                val fragment = uri.rawFragment?.let { "#$it" }.orEmpty()
++                val full = authority + path + query + fragment
++                WebAddress(
++                    host = asciiHost,
++                    exactKey = full,
++                    searchableUrl = full.lowercase(Locale.ROOT),
++                )
++            }.getOrNull()
++        }
++    }
++
++    private val SCHEME_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://")
++}
+--- /dev/null
++++ b/irrovicas/apps/blockade/src/test/java/com/irrovicas/blockade/domain/TargetMatcherTest.kt
+@@ -0,0 +1,141 @@
++package com.irrovicas.blockade.domain
++
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class TargetMatcherTest {
++    private fun website(value: String, mode: TargetMatchMode = TargetMatchMode.EXACT) =
++        BlockTarget(TargetType.WEBSITE, value, mode)
++
++    private fun keyword(value: String, mode: TargetMatchMode = TargetMatchMode.EXACT) =
++        BlockTarget(TargetType.KEYWORD, value, mode)
++
++    private fun observedWebsite(value: String) = ObservedTarget(TargetType.WEBSITE, value)
++
++    @Test
++    fun applicationMatchingIsExactAndCaseNormalized() {
++        val configured = BlockTarget(TargetType.APPLICATION, " Com.Example.App ")
++        assertTrue(TargetMatcher.matches(configured, ObservedTarget(TargetType.APPLICATION, "com.example.app")))
++        assertFalse(TargetMatcher.matches(configured, ObservedTarget(TargetType.APPLICATION, "com.example.app.extra")))
++        assertFalse(TargetMatcher.matches(configured, ObservedTarget(TargetType.WEBSITE, "com.example.app")))
++    }
++
++    @Test
++    fun websiteDomainMatchesRootAndSubdomains() {
++        val configured = website("https://www.Example.com/a/path", TargetMatchMode.DOMAIN)
++        assertTrue(TargetMatcher.matches(configured, observedWebsite("https://example.com")))
++        assertTrue(TargetMatcher.matches(configured, observedWebsite("https://news.example.com/story")))
++        assertFalse(TargetMatcher.matches(configured, observedWebsite("https://notexample.com/story")))
++        assertFalse(TargetMatcher.matches(configured, observedWebsite("https://example.com.evil.test/story")))
++    }
++
++    @Test
++    fun websiteExactNormalizesSchemeHostAndTrailingSlashButKeepsPath() {
++        val configured = website("https://www.Example.com/path/")
++        assertTrue(TargetMatcher.matches(configured, observedWebsite("http://example.com/path")))
++        assertFalse(TargetMatcher.matches(configured, observedWebsite("https://example.com/other")))
++        assertFalse(TargetMatcher.matches(configured, observedWebsite("https://sub.example.com/path")))
++    }
++
++    @Test
++    fun websiteExactKeepsPathCaseSensitiveAndRespectsNonDefaultPort() {
++        val configured = website("https://example.com:8443/News")
++        assertFalse(TargetMatcher.matches(configured, observedWebsite("https://example.com:8443/news")))
++        assertFalse(TargetMatcher.matches(configured, observedWebsite("https://example.com/News")))
++    }
++
++    @Test
++    fun websiteUrlAnywhereMatchesAUrlFragmentCaseInsensitively() {
++        val configured = website("/shorts/abc", TargetMatchMode.URL_ANYWHERE)
++        assertTrue(TargetMatcher.matches(configured, observedWebsite("https://video.example.com/Shorts/ABC?from=home")))
++        assertFalse(TargetMatcher.matches(configured, observedWebsite("https://video.example.com/watch/abc")))
++    }
++
++    @Test
++    fun websiteMatchingRejectsInvalidAndUnsupportedSchemes() {
++        val configured = website("https://example.com", TargetMatchMode.DOMAIN)
++        assertFalse(TargetMatcher.matches(configured, observedWebsite("javascript:alert(1)")))
++        assertFalse(TargetMatcher.matches(configured, observedWebsite("https://")))
++        assertFalse(TargetMatcher.matches(configured, observedWebsite("https://user@example.com")))
++    }
++
++    @Test
++    fun keywordExactMatchesTextWithoutCaseOrOuterWhitespaceDifferences() {
++        val configured = keyword("  Modo Enfoque  ")
++        assertTrue(TargetMatcher.matches(configured, ObservedTarget(TargetType.CONTENT, "modo enfoque")))
++        assertTrue(TargetMatcher.matches(configured, ObservedTarget(TargetType.KEYWORD, "MODO   ENFOQUE")))
++        assertFalse(TargetMatcher.matches(configured, ObservedTarget(TargetType.CONTENT, "modo enfoque extra")))
++    }
++
++    @Test
++    fun keywordDomainUsesDomainBoundariesNotSubstringMatching() {
++        val configured = keyword("example.com", TargetMatchMode.DOMAIN)
++        assertTrue(TargetMatcher.matches(configured, observedWebsite("https://example.com")))
++        assertTrue(TargetMatcher.matches(configured, observedWebsite("https://m.example.com/page")))
++        assertFalse(TargetMatcher.matches(configured, observedWebsite("https://notexample.com")))
++        assertFalse(TargetMatcher.matches(configured, observedWebsite("https://example.com.attacker.test")))
++    }
++
++    @Test
++    fun keywordUrlAnywhereSearchesOnlyTheObservedUrl() {
++        val configured = keyword("shorts", TargetMatchMode.URL_ANYWHERE)
++        assertTrue(TargetMatcher.matches(configured, observedWebsite("https://video.example/shorts/123")))
++        assertFalse(TargetMatcher.matches(configured, ObservedTarget(TargetType.CONTENT, "shorts")))
++    }
++
++    @Test
++    fun contentMatchingIsExactAndDoesNotMatchWebsites() {
++        val configured = BlockTarget(TargetType.CONTENT, "feed:recommended")
++        assertTrue(TargetMatcher.matches(configured, ObservedTarget(TargetType.CONTENT, "FEED:RECOMMENDED")))
++        assertFalse(TargetMatcher.matches(configured, ObservedTarget(TargetType.CONTENT, "feed:recommended:extra")))
++        assertFalse(TargetMatcher.matches(configured, observedWebsite("https://example.com/feed:recommended")))
++    }
++
++    @Test
++    fun ruleEngineFiltersResolvedRestrictionsForTheObservedTarget() {
++        val websiteRule = BlockRule(
++            id = "site-rule",
++            title = "Sitio de estudio",
++            target = website("example.com", TargetMatchMode.DOMAIN),
++            action = RuleAction.BLOCK_WEBSITE,
++            status = RuleStatus.ACTIVE,
++            createdAtEpochMillis = 1_000,
++            updatedAtEpochMillis = 1_000,
++        )
++        val appRule = BlockRule(
++            id = "app-rule",
++            title = "Aplicación",
++            target = BlockTarget(TargetType.APPLICATION, "com.example.app"),
++            action = RuleAction.BLOCK_LAUNCH,
++            status = RuleStatus.ACTIVE,
++            createdAtEpochMillis = 1_000,
++            updatedAtEpochMillis = 1_000,
++        )
++        val context = EvaluationContext(java.time.ZonedDateTime.parse("2026-12-09T10:00:00-05:00[America/Lima]"))
++
++        val matching = RuleEngine.resolveForObservedTarget(
++            rules = listOf(websiteRule, appRule),
++            schedules = emptyList(),
++            context = context,
++            observed = observedWebsite("https://news.example.com/article"),
++        )
++        val nonMatching = RuleEngine.resolveForObservedTarget(
++            rules = listOf(websiteRule, appRule),
++            schedules = emptyList(),
++            context = context,
++            observed = observedWebsite("https://notexample.com/article"),
++        )
++
++        assertEquals(listOf("site-rule"), matching.flatMap { it.sourceRuleIds })
++        assertTrue(nonMatching.isEmpty())
++    }
++
++    @Test
++    fun targetKeysDoNotMergeDifferentWebsiteOrKeywordMatchModes() {
++        assertFalse(website("example.com").key == website("example.com", TargetMatchMode.DOMAIN).key)
++        assertFalse(keyword("example.com").key == keyword("example.com", TargetMatchMode.DOMAIN).key)
++        assertEquals("APPLICATION:com.example.app", BlockTarget(TargetType.APPLICATION, "Com.Example.App").key)
++    }
++}
+--- a/irrovicas/docs/BLOCKADE_CORE.md
++++ b/irrovicas/docs/BLOCKADE_CORE.md
+@@ -1,16 +1,16 @@
+-# IRROVICAS BLOCKADE — Core 0.2.0
++# IRROVICAS BLOCKADE — Core 0.3.0
+ 
+-**Fase:** 3 — BLOCKADE Core (motor de reglas local; enforcement Android todavía no implementado).  
+-**Dominio:** control técnico de distracciones y bienestar digital.  
++**Fase:** 3 — BLOCKADE Core (motor de reglas y coincidencia de destinos local; enforcement Android todavía no implementado).
++**Dominio:** control técnico de distracciones y bienestar digital.
+ **Principio:** SYSTEM decide; BLOCKADE evalúa y ejecuta; METRICS observa.
+ 
+ ## 1. Alcance de esta entrega
+ 
+-BLOCKADE ya no es solamente un formulario que guarda borradores. Esta entrega añade un modelo de dominio independiente de Compose y Room, evaluación determinista de reglas, condiciones de horario y resolución de restricciones en conflicto.
++BLOCKADE ya no es solamente un formulario que guarda borradores. Esta entrega añade un modelo de dominio independiente de Compose y Room, evaluación determinista de reglas, coincidencia comprobable entre destinos configurados y observados, condiciones de horario y resolución de restricciones en conflicto.
+ 
+ La interfaz permite crear, editar, activar, pausar y eliminar reglas; crear horarios recurrentes por hora y días de la semana; asignar un horario a una regla; y revisar qué reglas coinciden con el momento actual.
+ 
+-**Una regla que coincide no significa que la app esté bloqueando el destino.** El resultado actual es una evaluación del dominio. Todavía no se llama a APIs Android de enforcement.
++**Una regla que coincide no significa que la app esté bloqueando el destino.** `TargetMatcher` compara únicamente los valores que recibe como argumentos. `ObservedTarget` es un dato suministrado por el llamador; la clase no consulta paquetes instalados, navegador, pantalla, red ni actividad del dispositivo. El resultado actual es una evaluación del dominio. Todavía no se llama a APIs Android de enforcement.
+ 
+ ## 2. Destinos y acciones
+ 
+@@ -21,7 +21,22 @@
+ - `KEYWORD`: texto o palabra; puede limitarse al dominio o buscarse en la URL.
+ - `CONTENT`: identificador de contenido (por ejemplo, una categoría interna como `reels`).
+ 
+-Cada destino expone una clave canónica tipada para agrupar reglas duplicadas sin confundir, por ejemplo, un paquete Android con un dominio web del mismo texto.
++Cada destino expone una clave canónica tipada para agrupar reglas duplicadas sin confundir, por ejemplo, un paquete Android con un dominio web del mismo texto. Para destinos web y palabras clave, la clave conserva además el modo cuando este cambia la identidad de la regla.
++
++### 2.1 Coincidencia de destinos (v0.3.0)
++
++`TargetMatcher.matches(configured, observed)` aplica estas reglas:
++
++- **Aplicación:** igualdad exacta del identificador de paquete, normalizada sin distinguir mayúsculas. `com.demo.app` no coincide con `com.demo.app.extra`.
++- **Sitio web / EXACT:** igualdad de host y ruta; ignora el esquema y el prefijo `www.` para mantener la normalización previa, elimina la barra final y distingue mayúsculas en la ruta. Query, fragmento y puerto no predeterminado forman parte de la coincidencia exacta.
++- **Sitio web / DOMAIN:** coincide con el dominio raíz y sus subdominios, usando un límite de punto. `notexample.com` y `example.com.attacker.test` no coinciden con `example.com`. La ruta no afecta al modo dominio.
++- **Sitio web / URL_ANYWHERE:** busca el fragmento configurado dentro de la URL normalizada, sin distinguir mayúsculas.
++- **Palabra clave / EXACT:** compara el texto completo observado (tipo `KEYWORD` o `CONTENT`), normalizando mayúsculas y espacios consecutivos.
++- **Palabra clave / DOMAIN:** usa la misma comparación segura de dominio y subdominio sobre un destino observado tipo `WEBSITE`.
++- **Palabra clave / URL_ANYWHERE:** busca la palabra dentro de la URL observada, no en texto de contenido.
++- **Contenido:** compara identificadores de contenido completos, sin distinguir mayúsculas ni espacios exteriores.
++
++Las URLs inválidas, esquemas distintos de HTTP/HTTPS, destinos con credenciales en la autoridad o URLs sin host no coinciden. La comparación falla de forma cerrada. `RuleEngine.resolveForObservedTarget(...)` filtra las restricciones resueltas para una observación explícita y reutiliza el mismo matcher; no crea esa observación ni la obtiene del sistema.
+ 
+ `RuleStatus` distingue `DRAFT`, `ACTIVE` y `PAUSED`. Las reglas en borrador o pausadas nunca producen una restricción efectiva.
+ 
+@@ -97,6 +112,6 @@
+ 
+ ## 7. Pruebas
+ 
+-`RuleEngineTest` cubre borradores/pausas, reglas sin horario, horario ausente, horario vacío (fail-closed), días de semana, fin exclusivo, intervalos nocturnos, combinación AND, límites de uso y aperturas, ubicación desconocida, Wi-Fi, resolución de conflictos, Allowlist y normalización de claves.
++`RuleEngineTest` cubre borradores/pausas, reglas sin horario, horario ausente, horario vacío (fail-closed), días de semana, fin exclusivo, intervalos nocturnos, combinación AND, límites de uso y aperturas, ubicación desconocida, Wi-Fi, resolución de conflictos, Allowlist y normalización de claves. `TargetMatcherTest` comprueba la igualdad de paquetes, dominio/subdominios con límites, URL exacta y fragmentos, rutas sensibles a mayúsculas, palabras clave, contenido, URLs inválidas, claves por modo e integración con `resolveForObservedTarget`. La suite de dominio contiene 27 pruebas en esta versión.
+ 
+ Los tests de dominio son Kotlin/JUnit y no requieren permisos ni dispositivos Android. La CI de GitHub Actions ejecuta pruebas, lint y builds de las tres aplicaciones.
