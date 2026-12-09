@@ -44,6 +44,8 @@ git apply --check --exclude=irrovicas/apps/blockade/src/main/AndroidManifest.xml
 git apply --whitespace=error --exclude=irrovicas/apps/blockade/src/main/AndroidManifest.xml /tmp/blockade-core-v0.6.0.patch
 git apply --check patches/blockade-core-v0.6.0-manifest.patch
 git apply --whitespace=error patches/blockade-core-v0.6.0-manifest.patch
+git apply --check patches/blockade-core-v0.6.0-hotfix-01.patch
+git apply --whitespace=error patches/blockade-core-v0.6.0-hotfix-01.patch
 cd irrovicas
 gradle --no-daemon clean test testDebugUnitTest lintDebug assembleDebug
 ```
