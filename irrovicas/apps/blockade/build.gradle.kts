@@ -5,7 +5,9 @@ plugins {
 }
 android {
     namespace = "com.irrovicas.blockade"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
     defaultConfig {
         applicationId = "com.irrovicas.blockade"
         minSdk = 35
