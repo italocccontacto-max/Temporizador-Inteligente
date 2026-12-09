@@ -30,6 +30,8 @@ Workflow: https://github.com/italocccontacto-max/Temporizador-Inteligente/action
 
 ## Instalación y prueba
 
+El APK es una compilación debug. Cada ejecución de GitHub Actions puede crear una clave debug distinta; si Android rechaza la instalación como actualización por incompatibilidad de firma, termina o cancela cualquier temporizador activo, desinstala la versión debug anterior e instala la nueva. La desinstalación borra los datos locales de la aplicación.
+
 1. Instala el APK en Android. El `versionCode` 3 permite actualizar la instalación v0.1.1 con la misma firma de depuración del flujo.
 2. Abre la aplicación y concede notificaciones.
 3. Activa el acceso a alarmas exactas.
