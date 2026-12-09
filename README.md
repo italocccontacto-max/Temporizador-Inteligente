@@ -7,16 +7,16 @@ Este repositorio conserva **Temporizador Inteligente** y desarrolla **IRROVICAS*
 - **Temporizador Inteligente v0.1.2:** app Android autónoma; su job de CI y sus artefactos se mantienen separados.
 - **IRROVICAS:** tres APK independientes:
   - **SYSTEM:** gestión personal, intención, dirección y organización.
-  - **BLOCKADE:** evaluación local de reglas, coincidencia de destinos, editor de horarios multi-condición y simulación explicable.
-  - **METRICS:** observabilidad y reportes.
+  - **BLOCKADE:** reglas y horarios, fuentes Android optativas para uso, restricciones voluntarias de lanzamiento y notificaciones, Quick Block/Pomodoro, Allowlist, estadísticas y eventos.
+  - **METRICS:** registro local opt-in de eventos unidireccionales.
 
 ## Estado de IRROVICAS
 
 - **SYSTEM Core 0.2.0:** once apartados personales locales con Room.
-- **BLOCKADE Core 0.5.0:** CRUD de reglas y horarios; emparejamiento de paquetes, dominios/subdominios, URL, palabras clave y contenido; editor de horarios con condiciones AND de tiempo, uso, aperturas, ubicación y Wi-Fi; simulación manual explicable; Allowlist y resolución determinista. La base Room v2 y la migración anterior se mantienen.
-- **METRICS Foundation:** eventos locales de demostración; captura desactivada por defecto.
+- **BLOCKADE Core 0.6.0:** motor de reglas y coincidencia de destinos; editor AND de condiciones; selector de apps visibles; UsageStats opcional para minutos y aperturas; Accesibilidad opcional y limitada a packageName para avisos de bloqueo visibles con salida inmediata; NotificationListener opcional para reglas explícitas por paquete; Quick Block/Pomodoro persistente; Allowlist de lanzamientos; estadísticas locales diarias y comparativa semanal; clasificación y exclusiones por app; inicio del día configurable; emisión unidireccional de eventos a METRICS con permiso de firma y consentimiento local.
+- **METRICS:** recepción local de eventos BLOCKADE opt-in, protegida por permiso Android de firma compartida. METRICS no envía instrucciones de enforcement a BLOCKADE.
 
-Las fuentes de SYSTEM se distribuyen en `irrovicas/system-core-v0.2.0-sources.tar.gz`. BLOCKADE se reconstruye desde el paquete base 0.2.0 y aplica secuencialmente los parches 0.3.0, 0.4.0 y 0.5.0. GitHub Actions comprueba los hashes, aplica los parches y ejecuta pruebas, lint y compilación Android.
+Las fuentes de SYSTEM se distribuyen en `irrovicas/system-core-v0.2.0-sources.tar.gz`. BLOCKADE se reconstruye desde el paquete base 0.2.0 y aplica secuencialmente los parches 0.3.0, 0.4.0, 0.5.0 y 0.6.0. El parche 0.6.0 se almacena en ocho fragmentos y se verifica por SHA-256 antes de aplicarlo. GitHub Actions ejecuta pruebas, lint y builds de las tres aplicaciones.
 
 ## Preparar fuentes para Android Studio
 
@@ -36,12 +36,24 @@ git apply --whitespace=error /tmp/blockade-core-v0.4.0.patch
 base64 --decode patches/blockade-core-v0.5.0.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.5.0.patch
 git apply --check /tmp/blockade-core-v0.5.0.patch
 git apply --whitespace=error /tmp/blockade-core-v0.5.0.patch
+cat patches/blockade-core-v0.6.0.part-* > /tmp/blockade-core-v0.6.0.patch.gz.b64
+echo "7cba77ef8510c9596fa68e640e931d6c4160597549e82287990fbe49b52688c8  /tmp/blockade-core-v0.6.0.patch.gz.b64" | sha256sum --check -
+base64 --decode /tmp/blockade-core-v0.6.0.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.6.0.patch
+echo "97820f417a723ab8a11c317271f7bb89f3b381a1d7f7e68c3d235045ee009e18  /tmp/blockade-core-v0.6.0.patch" | sha256sum --check -
+git apply --check /tmp/blockade-core-v0.6.0.patch
+git apply --whitespace=error /tmp/blockade-core-v0.6.0.patch
 cd irrovicas
 gradle --no-daemon clean test testDebugUnitTest lintDebug assembleDebug
 ```
 
 Los APK debug se generan en `apps/<app>/build/outputs/apk/debug/`. GitHub Actions conserva dos trabajos: Temporizador Inteligente v0.1.2 e IRROVICAS (tres APK).
 
-## Límites funcionales actuales
+## Funciones que siguen pendientes
 
-**SYSTEM decide; BLOCKADE ejecuta; METRICS observa.** BLOCKADE permite evaluar reglas contra objetivos y contextos de prueba introducidos manualmente, pero todavía no obtiene observaciones Android ni bloquea aplicaciones, webs, contenido o notificaciones. No consulta Usage Stats, no activa Accesibilidad ni VPN y no lee actividad real de otras aplicaciones. METRICS no recibe todavía eventos de enforcement ni transmite datos a terceros. Los proveedores Android se añadirán como capacidades explícitas, visibles y revocables, con permisos y pruebas separados.
+El avance 0.6.0 no completa todos los requisitos originales. Permanecen pendientes el proveedor real de bloqueo web/URL, los adaptadores específicos para Reels/Shorts/Stories/Channels/Statuses, un proveedor de contenido adulto, el auto-bloqueo de apps recién instaladas, detección de navegadores no compatibles, proveedores automáticos de ubicación y Wi-Fi, hábitos/enfoque avanzados, tendencias/ahorro de tiempo, Quick Settings Tile y backup/restore. También faltan pruebas instrumentadas en hardware real para servicios y permisos.
+
+**No se implementa un Strict Mode sin salida**, ni se bloquean Ajustes, ni se impide detener, desinstalar o revocar permisos. Una APK ordinaria no puede prometer esas capacidades. Toda restricción de lanzamiento ofrece continuación temporal, pausa o salida al inicio. Android/OEM puede detener servicios, restringir la actividad en segundo plano o desactivar apps de terceros en Modo Seguro.
+
+## Privacidad y límites de plataforma
+
+UsageStats, Accesibilidad y Acceso a notificaciones se habilitan manualmente en Ajustes y pueden revocarse. El servicio de Accesibilidad solo observa cambios de ventana y el identificador del paquete; no lee texto, URL ni árboles de pantalla. El listener de notificaciones solo usa el paquete y la clave de la notificación para reglas explícitas; no lee títulos, texto o extras. METRICS no persiste eventos hasta que el usuario active la recepción local y no existe sincronización remota en esta entrega.
