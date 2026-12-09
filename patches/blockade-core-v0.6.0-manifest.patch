@@ -1,12 +1,16 @@
 diff --git a/irrovicas/apps/blockade/src/main/AndroidManifest.xml b/irrovicas/apps/blockade/src/main/AndroidManifest.xml
-index 146c346..14afdbd 100644
+index 146c346..5cdb0f7 100644
 --- a/irrovicas/apps/blockade/src/main/AndroidManifest.xml
 +++ b/irrovicas/apps/blockade/src/main/AndroidManifest.xml
-@@ -1,12 +1,56 @@
+@@ -1,12 +1,59 @@
  <?xml version="1.0" encoding="utf-8"?>
- <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 -    <application android:allowBackup="true" android:label="IRROVICAS BLOCKADE" android:supportsRtl="true"
-+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:tools="http://schemas.android.com/tools">
++    <uses-permission
++        android:name="android.permission.PACKAGE_USAGE_STATS"
++        tools:ignore="ProtectedPermissions" />
 +    <uses-permission android:name="com.irrovicas.permission.RECEIVE_ENFORCEMENT_EVENTS" />
 +
 +    <queries>
