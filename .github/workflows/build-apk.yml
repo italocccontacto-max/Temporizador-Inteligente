@@ -75,8 +75,13 @@ jobs:
       - name: Install Android 17 preview SDK 37
         run: |
           sdkmanager --list --channel=3 > /tmp/android-sdk-packages.txt
-          BUILD_TOOLS_PACKAGE="$(grep -oE 'build-tools;37\\.[0-9]+\\.[0-9]+' /tmp/android-sdk-packages.txt | sort -Vu | tail -n 1)"
-          test -n "$BUILD_TOOLS_PACKAGE"
+          grep -E 'platforms;android-37|build-tools;37' /tmp/android-sdk-packages.txt || true
+          BUILD_TOOLS_PACKAGE="$(grep -oE 'build-tools;37[.][0-9]+[.][0-9]+' /tmp/android-sdk-packages.txt | sort -Vu | tail -n 1)"
+          if [ -z "$BUILD_TOOLS_PACKAGE" ]; then
+            echo "No se encontró Build Tools 37 en el canal preview."
+            grep -E 'build-tools;3[67]' /tmp/android-sdk-packages.txt || true
+            exit 1
+          fi
           grep -Fq 'platforms;android-37' /tmp/android-sdk-packages.txt
           sdkmanager --channel=3 --install "platform-tools" "platforms;android-37" "$BUILD_TOOLS_PACKAGE"
       - name: Test, lint and build the three apps
