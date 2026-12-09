@@ -8,6 +8,7 @@ on:
       - "patches/temporizador-inteligente-v0.1.2.patch"
       - "patches/blockade-core-v0.3.0.patch"
       - "patches/blockade-core-v0.4.0.patch.gz.b64"
+      - "patches/blockade-core-v0.5.0.patch.gz.b64"
       - "irrovicas/**"
       - ".github/workflows/build-apk.yml"
   workflow_dispatch:
@@ -58,7 +59,7 @@ jobs:
           retention-days: 30
 
   irrovicas:
-    name: IRROVICAS Core 0.4.0 — 3 APK
+    name: IRROVICAS Core 0.5.0 — 3 APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -81,6 +82,11 @@ jobs:
           base64 --decode patches/blockade-core-v0.4.0.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.4.0.patch
           git apply --check /tmp/blockade-core-v0.4.0.patch
           git apply --whitespace=error /tmp/blockade-core-v0.4.0.patch
+      - name: Apply BLOCKADE Core v0.5.0 schedule editor patch
+        run: |
+          base64 --decode patches/blockade-core-v0.5.0.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.5.0.patch
+          git apply --check /tmp/blockade-core-v0.5.0.patch
+          git apply --whitespace=error /tmp/blockade-core-v0.5.0.patch
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -115,7 +121,7 @@ jobs:
           cp irrovicas/apps/metrics/build/outputs/apk/debug/metrics-debug.apk irrovicas-output/IRROVICAS-METRICS-debug.apk
       - uses: actions/upload-artifact@v7
         with:
-          name: irrovicas-core-0.4.0-apks
+          name: irrovicas-core-0.5.0-apks
           path: irrovicas-output/*.apk
           if-no-files-found: error
           retention-days: 30
