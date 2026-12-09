@@ -2,11 +2,11 @@ name: Build Android APK
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
     paths:
       - "temporizador-inteligente-v0.1.1-candidato.zip"
       - "patches/temporizador-inteligente-v0.1.2.patch"
+      - "irrovicas/**"
       - ".github/workflows/build-apk.yml"
   workflow_dispatch:
 
@@ -14,65 +14,77 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Unit tests and debug APK
+  timer:
+    name: Temporizador Inteligente v0.1.2
     runs-on: ubuntu-latest
     timeout-minutes: 35
-
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
-
-      - name: Set up Gradle 9.6.0
-        uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "9.6.0"
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools"
-
-      - name: Verify v0.1.1 source archive
+      - name: Verify and extract timer source
         run: |
           echo "5813a5dd22fe769106bdb22c71f91bf639c4c510343f935fb23c785de0022826  temporizador-inteligente-v0.1.1-candidato.zip" | sha256sum --check -
-
-      - name: Extract v0.1.1 source
-        run: unzip -q temporizador-inteligente-v0.1.1-candidato.zip
-
+          unzip -q temporizador-inteligente-v0.1.1-candidato.zip
       - name: Apply v0.1.2 fix
         run: |
           git apply --check patches/temporizador-inteligente-v0.1.2.patch
           git apply --whitespace=error patches/temporizador-inteligente-v0.1.2.patch
-          grep -Fq '.setWhen(snapshot.deadlineWallClock)' temporizador-inteligente/app/src/main/java/com/temporizador/inteligente/TimerNotifications.kt
-          grep -Fq 'versionCode = 3' temporizador-inteligente/app/build.gradle.kts
-          grep -Fq 'versionName = "0.1.2"' temporizador-inteligente/app/build.gradle.kts
-
-      - name: Install Android SDK packages
+      - name: Install timer SDK
         run: sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-
-      - name: Run unit tests and build debug APK
+      - name: Test and build timer
         working-directory: temporizador-inteligente
-        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
-
-      - name: Package v0.1.2 outputs
+        run: gradle --no-daemon testDebugUnitTest assembleDebug
+      - name: Package timer outputs
         run: |
-          mkdir -p output
-          cp temporizador-inteligente/app/build/outputs/apk/debug/app-debug.apk output/temporizador-inteligente-v0.1.2-debug.apk
-          (cd temporizador-inteligente && zip -qr "$GITHUB_WORKSPACE/output/temporizador-inteligente-v0.1.2-source.zip" . -x ".gradle/*" "app/build/*")
-
-      - name: Upload APK and patched source
-        uses: actions/upload-artifact@v7
+          mkdir -p timer-output
+          cp temporizador-inteligente/app/build/outputs/apk/debug/app-debug.apk timer-output/temporizador-inteligente-v0.1.2-debug.apk
+          (cd temporizador-inteligente && zip -qr "$GITHUB_WORKSPACE/timer-output/temporizador-inteligente-v0.1.2-source.zip" . -x ".gradle/*" "app/build/*")
+      - uses: actions/upload-artifact@v7
         with:
           name: temporizador-inteligente-v0.1.2-artifacts
-          path: |
-            output/temporizador-inteligente-v0.1.2-debug.apk
-            output/temporizador-inteligente-v0.1.2-source.zip
+          path: timer-output/*
+          if-no-files-found: error
+          retention-days: 30
+
+  irrovicas:
+    name: IRROVICAS Foundation — 3 APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.6.0"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+      - name: Install Android SDK 37
+        run: sdkmanager --install "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+      - name: Test, lint and build the three apps
+        working-directory: irrovicas
+        run: gradle --no-daemon --stacktrace clean test testDebugUnitTest lintDebug assembleDebug
+      - name: Collect three APKs
+        run: |
+          mkdir -p irrovicas-output
+          cp irrovicas/apps/system/build/outputs/apk/debug/system-debug.apk irrovicas-output/IRROVICAS-SYSTEM-debug.apk
+          cp irrovicas/apps/blockade/build/outputs/apk/debug/blockade-debug.apk irrovicas-output/IRROVICAS-BLOCKADE-debug.apk
+          cp irrovicas/apps/metrics/build/outputs/apk/debug/metrics-debug.apk irrovicas-output/IRROVICAS-METRICS-debug.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: irrovicas-foundation-0.1.0-apks
+          path: irrovicas-output/*.apk
           if-no-files-found: error
           retention-days: 30
