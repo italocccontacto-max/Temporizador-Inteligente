@@ -48,7 +48,7 @@ class SystemValidationTest {
     fun rejectsWhitespaceAroundOnlyContent() {
         assertEquals(
             "Añade una descripción o contenido.",
-            SystemValidation.error("Título válido", " \\n\\t "),
+            SystemValidation.error("Título válido", " \n\t "),
         )
     }
 }
