@@ -1,32 +1,42 @@
 # Repositorio personal — Temporizador Inteligente + IRROVICAS
 
-Este repositorio conserva **Temporizador Inteligente** y añade **IRROVICAS**. No se ha creado otro repositorio.
+Este repositorio conserva **Temporizador Inteligente** y añade **IRROVICAS**. Son proyectos independientes dentro del mismo repositorio.
 
 ## Proyectos
 
-- **Temporizador Inteligente:** el proyecto existente y su corrección v0.1.2 permanecen dentro de este repositorio.
-- **IRROVICAS:** nuevo proyecto Gradle en `irrovicas/`, formado por tres APK independientes:
-  - **SYSTEM:** gestión personal y dirección.
-  - **BLOCKADE:** reglas y enforcement técnico.
-  - **METRICS:** observabilidad, métricas y reportes.
+- **Temporizador Inteligente v0.1.2:** app Android autónoma. Su job de CI y sus artefactos se mantienen separados.
+- **IRROVICAS:** tres APK independientes:
+  - **SYSTEM:** gestión personal, intención, dirección y organización.
+  - **BLOCKADE:** reglas y futuro enforcement técnico.
+  - **METRICS:** observabilidad y reportes.
 
-La base IRROVICAS Foundation está en español y utiliza Kotlin, Jetpack Compose, Room, DataStore y contratos tipados.
+IRROVICAS está escrito en Kotlin y usa Jetpack Compose, Room, DataStore y contratos tipados.
 
-## Compilar IRROVICAS
+## SYSTEM Core v0.2.0
 
-Abre `irrovicas/` en Android Studio o ejecuta:
+El avance nuevo amplía SYSTEM de cinco a once apartados: Principios, Identidad, Antiidentidad, Rumbo, Objetivos, Planes, Decisiones, Protocolos, Ejecución, Archivo y Conocimiento.
+
+El paquete de fuentes es `irrovicas/system-core-v0.2.0-sources.tar.gz`. Para trabajar con el código actualizado en Android Studio, extrae el paquete desde la raíz del repositorio:
 
 ```bash
-cd irrovicas
-gradle clean test testDebugUnitTest lintDebug assembleDebug
+tar -xzf irrovicas/system-core-v0.2.0-sources.tar.gz -C .
 ```
 
-Los tres APK se publican como artefacto `irrovicas-foundation-0.1.0-apks` en GitHub Actions.
+Después abre `irrovicas/` en Android Studio. GitHub Actions aplica automáticamente ese paquete antes de compilar y probar IRROVICAS.
 
-## GitHub Actions
+**SHA-256 del paquete:**
+`e5b2f94e6fd615039de6ce14c8d993b3103d3a171e354c9f6544a9c106914ec3`
 
-[Build Android APK](.github/workflows/build-apk.yml) conserva el trabajo de compilación del temporizador y añade otro trabajo independiente para los tres APK de IRROVICAS.
+## Compilación
 
-## Principio del sistema
+Desde la carpeta `irrovicas/`:
 
-SYSTEM decide; BLOCKADE ejecuta; METRICS observa. La Foundation no activa vigilancia de fondo, servicios privilegiados, bloqueo real, envío a terceros ni restricciones del sistema operativo.
+```bash
+gradle --no-daemon clean test testDebugUnitTest lintDebug assembleDebug
+```
+
+Los APK debug se generan en `apps/<app>/build/outputs/apk/debug/`. El workflow conserva dos jobs: Temporizador Inteligente v0.1.2 e IRROVICAS (tres APK).
+
+## Principio de arquitectura y límites
+
+**SYSTEM decide; BLOCKADE ejecuta; METRICS observa.** SYSTEM organiza información y no ejecuta restricciones. En esta Foundation, BLOCKADE solo persiste borradores y METRICS usa eventos locales de demostración, con captura desactivada por defecto. No se activa vigilancia de fondo, accesibilidad, Usage Stats, exportación a terceros ni restricciones del sistema operativo.

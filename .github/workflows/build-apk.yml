@@ -61,6 +61,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      - name: Apply SYSTEM Core v0.2.0 source package
+        run: |
+          echo "e5b2f94e6fd615039de6ce14c8d993b3103d3a171e354c9f6544a9c106914ec3  irrovicas/system-core-v0.2.0-sources.tar.gz" | sha256sum --check -
+          tar -xzf irrovicas/system-core-v0.2.0-sources.tar.gz -C .
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -95,7 +99,7 @@ jobs:
           cp irrovicas/apps/metrics/build/outputs/apk/debug/metrics-debug.apk irrovicas-output/IRROVICAS-METRICS-debug.apk
       - uses: actions/upload-artifact@v7
         with:
-          name: irrovicas-foundation-0.1.0-apks
+          name: irrovicas-foundation-0.2.0-apks
           path: irrovicas-output/*.apk
           if-no-files-found: error
           retention-days: 30
