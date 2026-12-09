@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "temporizador-inteligente-v0.1.1-candidato.zip"
+      - "patches/temporizador-inteligente-v0.1.2.patch"
       - ".github/workflows/build-apk.yml"
   workflow_dispatch:
 
@@ -38,12 +39,20 @@ jobs:
         with:
           packages: "platform-tools"
 
-      - name: Verify source archive
+      - name: Verify v0.1.1 source archive
         run: |
           echo "5813a5dd22fe769106bdb22c71f91bf639c4c510343f935fb23c785de0022826  temporizador-inteligente-v0.1.1-candidato.zip" | sha256sum --check -
 
-      - name: Extract project
+      - name: Extract v0.1.1 source
         run: unzip -q temporizador-inteligente-v0.1.1-candidato.zip
+
+      - name: Apply v0.1.2 fix
+        run: |
+          git apply --check patches/temporizador-inteligente-v0.1.2.patch
+          git apply --whitespace=error patches/temporizador-inteligente-v0.1.2.patch
+          grep -Fq '.setWhen(snapshot.deadlineWallClock)' temporizador-inteligente/app/src/main/java/com/temporizador/inteligente/TimerNotifications.kt
+          grep -Fq 'versionCode = 3' temporizador-inteligente/app/build.gradle.kts
+          grep -Fq 'versionName = "0.1.2"' temporizador-inteligente/app/build.gradle.kts
 
       - name: Install Android SDK packages
         run: sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
@@ -52,10 +61,18 @@ jobs:
         working-directory: temporizador-inteligente
         run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
 
-      - name: Upload debug APK
+      - name: Package v0.1.2 outputs
+        run: |
+          mkdir -p output
+          cp temporizador-inteligente/app/build/outputs/apk/debug/app-debug.apk output/temporizador-inteligente-v0.1.2-debug.apk
+          (cd temporizador-inteligente && zip -qr "$GITHUB_WORKSPACE/output/temporizador-inteligente-v0.1.2-source.zip" . -x ".gradle/*" "app/build/*")
+
+      - name: Upload APK and patched source
         uses: actions/upload-artifact@v7
         with:
-          name: temporizador-inteligente-debug-apk
-          path: temporizador-inteligente/app/build/outputs/apk/debug/app-debug.apk
+          name: temporizador-inteligente-v0.1.2-artifacts
+          path: |
+            output/temporizador-inteligente-v0.1.2-debug.apk
+            output/temporizador-inteligente-v0.1.2-source.zip
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
