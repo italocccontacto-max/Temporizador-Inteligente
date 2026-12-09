@@ -72,18 +72,18 @@ jobs:
         with:
           cmdline-tools-version: "15859902"
           packages: "platform-tools"
-      - name: Install Android 17 preview SDK 37
+      - name: Install latest Android 17 preview platform
         run: |
           sdkmanager --list --channel=3 > /tmp/android-sdk-packages.txt
           grep -E 'platforms;android-37|build-tools;37' /tmp/android-sdk-packages.txt || true
-          BUILD_TOOLS_PACKAGE="$(grep -oE 'build-tools;37[.][0-9]+[.][0-9]+' /tmp/android-sdk-packages.txt | sort -Vu | tail -n 1)"
-          if [ -z "$BUILD_TOOLS_PACKAGE" ]; then
-            echo "No se encontró Build Tools 37 en el canal preview."
-            grep -E 'build-tools;3[67]' /tmp/android-sdk-packages.txt || true
+          PLATFORM_PACKAGE="$(grep -oE 'platforms;android-37[.][0-9]+' /tmp/android-sdk-packages.txt | sort -Vu | tail -n 1)"
+          BUILD_TOOLS_PACKAGE="$(grep -oE 'build-tools;37[.][0-9]+' /tmp/android-sdk-packages.txt | sort -Vu | tail -n 1)"
+          if [ -z "$PLATFORM_PACKAGE" ] || [ -z "$BUILD_TOOLS_PACKAGE" ]; then
+            echo "No se encontró una plataforma Android 37.x o Build Tools 37.x en el canal preview."
             exit 1
           fi
-          grep -Fq 'platforms;android-37' /tmp/android-sdk-packages.txt
-          sdkmanager --channel=3 --install "platform-tools" "platforms;android-37" "$BUILD_TOOLS_PACKAGE"
+          echo "Usando $PLATFORM_PACKAGE y $BUILD_TOOLS_PACKAGE"
+          sdkmanager --channel=3 --install "platform-tools" "$PLATFORM_PACKAGE" "$BUILD_TOOLS_PACKAGE"
       - name: Test, lint and build the three apps
         working-directory: irrovicas
         run: gradle --no-daemon --stacktrace clean test testDebugUnitTest lintDebug assembleDebug
