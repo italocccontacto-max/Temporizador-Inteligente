@@ -94,8 +94,10 @@ jobs:
           echo "7cba77ef8510c9596fa68e640e931d6c4160597549e82287990fbe49b52688c8  /tmp/blockade-core-v0.6.0.patch.gz.b64" | sha256sum --check -
           base64 --decode /tmp/blockade-core-v0.6.0.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.6.0.patch
           echo "97820f417a723ab8a11c317271f7bb89f3b381a1d7f7e68c3d235045ee009e18  /tmp/blockade-core-v0.6.0.patch" | sha256sum --check -
-          git apply --check /tmp/blockade-core-v0.6.0.patch
-          git apply --whitespace=error /tmp/blockade-core-v0.6.0.patch
+          git apply --check --exclude=irrovicas/apps/blockade/src/main/AndroidManifest.xml /tmp/blockade-core-v0.6.0.patch
+          git apply --whitespace=error --exclude=irrovicas/apps/blockade/src/main/AndroidManifest.xml /tmp/blockade-core-v0.6.0.patch
+          git apply --check patches/blockade-core-v0.6.0-manifest.patch
+          git apply --whitespace=error patches/blockade-core-v0.6.0-manifest.patch
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
