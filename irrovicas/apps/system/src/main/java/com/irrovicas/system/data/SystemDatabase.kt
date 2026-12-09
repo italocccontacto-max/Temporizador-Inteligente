@@ -1,6 +1,7 @@
 package com.irrovicas.system.data
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -24,7 +25,7 @@ data class PrincipleEntity(
     val title: String,
     val statement: String,
     val createdAt: Long,
-    val updatedAt: Long,
+    @ColumnInfo(defaultValue = "0") val updatedAt: Long,
 )
 
 @Entity(tableName = "identity_entries")
