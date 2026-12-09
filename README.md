@@ -1,45 +1,46 @@
 # Temporizador Inteligente
 
-Proyecto Android en Kotlin. La fuente candidata **v0.1.1** está publicada en este repositorio como ZIP.
+Proyecto Android en Kotlin. La rama `main` conserva la fuente base v0.1.1 y aplica de forma reproducible el parche de corrección **v0.1.2**.
 
-## Archivo fuente
+## Corrección v0.1.2
 
-- [temporizador-inteligente-v0.1.1-candidato.zip](temporizador-inteligente-v0.1.1-candidato.zip)
-- SHA-256 esperado: `5813a5dd22fe769106bdb22c71f91bf639c4c510343f935fb23c785de0022826`
+Se corrige la referencia temporal de la notificación de cuenta regresiva. La notificación ahora utiliza `TimerSnapshot.deadlineWallClock` para `Notification.when`, en lugar de `deadlineElapsedRealtime`. Son relojes distintos: el primero es hora Unix (epoch) y el segundo es tiempo transcurrido desde el arranque del dispositivo. La mezcla provocaba el contador negativo visible en la notificación.
 
-El workflow de compilación está en `.github/workflows/build-apk.yml` (raíz del repositorio). Verifica la integridad del ZIP, lo extrae, ejecuta las pruebas unitarias y construye el APK debug con JDK 17, Gradle 9.6.0 y Android SDK 36.
+El parche también eleva `versionCode` a 3 y `versionName` a `0.1.2`.
 
-## Generar el APK desde GitHub
+## Fuentes y reproducibilidad
 
-1. Abre la pestaña **Actions** de este repositorio.
+- Base fuente v0.1.1: `temporizador-inteligente-v0.1.1-candidato.zip`
+- Parche v0.1.2: `patches/temporizador-inteligente-v0.1.2.patch`
+- Workflow: `.github/workflows/build-apk.yml`
+
+El workflow verifica el SHA-256 de la fuente base, comprueba y aplica el parche, ejecuta las pruebas unitarias, construye el APK debug y empaqueta una copia completa de la fuente corregida.
+
+## Generar y descargar
+
+1. Abre la pestaña **Actions**.
 2. Selecciona **Build Android APK**.
-3. Pulsa **Run workflow**, deja seleccionada la rama `main` y vuelve a pulsar **Run workflow**.
-4. Abre la ejecución recién creada. Espera a que termine.
-5. Cuando el resultado sea verde (**Success**), baja hasta **Artifacts**.
-6. Descarga `temporizador-inteligente-debug-apk` y extrae ese ZIP. Dentro estará `app-debug.apk`.
+3. También puedes pulsar **Run workflow** en la rama `main` para repetir la compilación.
+4. Cuando la ejecución termine con **Success**, abre sus artefactos.
+5. Descarga `temporizador-inteligente-v0.1.2-artifacts`. Contiene:
+   - `temporizador-inteligente-v0.1.2-debug.apk`
+   - `temporizador-inteligente-v0.1.2-source.zip`
 
-También se puede abrir directamente el workflow: https://github.com/italocccontacto-max/Temporizador-Inteligente/actions/workflows/build-apk.yml
+Workflow: https://github.com/italocccontacto-max/Temporizador-Inteligente/actions/workflows/build-apk.yml
 
-## Instalar en Android
+## Instalación y prueba
 
-1. Descarga `app-debug.apk` en el teléfono.
-2. Ábrelo desde Descargas y confirma la instalación. Si Android lo solicita, permite temporalmente que el navegador/gestor de archivos instale esta aplicación.
-3. Abre **Temporizador inteligente** y permite las notificaciones.
-4. En la app, entra en **Permitir alarmas exactas** y activa el permiso para alarmas y recordatorios.
-5. Cuando uses reconocimiento de voz, concede el permiso de micrófono.
-6. Para el botón del panel, pulsa **Añadir botón a Ajustes rápidos** y acepta la solicitud de Android.
+1. Instala el APK en Android. El `versionCode` 3 permite actualizar la instalación v0.1.1 con la misma firma de depuración del flujo.
+2. Abre la aplicación y concede notificaciones.
+3. Activa el acceso a alarmas exactas.
+4. Inicia un temporizador corto y revisa que la notificación muestre una cuenta regresiva positiva y coherente.
+5. Prueba también «Sumar 1 minuto» y «Finalizar».
 
-## Estado de verificación
+## Configuración Android
 
-- El ZIP publicado coincide byte por byte con el archivo candidato local (mismo tamaño y SHA de objeto Git).
-- El workflow se encuentra activo y configurado en la raíz.
-- **La compilación Android aún no está verificada**: debe completarse una ejecución de Actions con resultado verde. El APK debug todavía no debe considerarse generado hasta que aparezca en Artifacts.
-- Después de instalarlo, todavía hace falta probar el temporizador en un dispositivo físico, incluidos los permisos y los avisos con la pantalla apagada.
-
-## Datos de compilación
-
-- Nombre: `0.1.1`
 - `applicationId`: `com.temporizador.inteligente`
 - `minSdk`: 26 (Android 8.0)
 - `targetSdk`: 35
 - `compileSdk`: 36
+- Java: 17
+- Gradle: 9.6.0
