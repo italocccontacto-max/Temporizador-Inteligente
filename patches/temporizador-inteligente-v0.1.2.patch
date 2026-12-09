@@ -1,0 +1,50 @@
+--- a/temporizador-inteligente/CHANGELOG.md
++++ b/temporizador-inteligente/CHANGELOG.md
+@@ -1,5 +1,11 @@
+ # Registro de cambios
+ 
++## 0.1.2 — 9 de diciembre de 2026
++
++- Corregido el reloj de cuenta regresiva de la notificación: Android espera que `Notification.when` sea una marca de tiempo de reloj civil (epoch), no el valor de `SystemClock.elapsedRealtime()`.
++- La notificación ahora usa `TimerSnapshot.deadlineWallClock`, que ya representa la fecha/hora real de finalización y se mantiene sincronizada al añadir un minuto y al recuperar el temporizador.
++- Incrementado `versionCode` a 3 y `versionName` a `0.1.2` para permitir instalar la corrección sobre la versión anterior.
++
+ ## 0.1.1-candidato — 8 de diciembre de 2026
+ 
+ - Se aisló cada `PendingIntent` de «Sumar 1 minuto» y «Finalizar» mediante una URI que incluye la acción y el UUID de sesión.
+@@ -8,11 +14,3 @@
+ - Se añadieron pruebas del parser para los nuevos formatos, duración máxima y abreviaturas con espacios.
+ - Se reforzó el cálculo del parser para rechazar desbordamientos y duraciones superiores a 24 horas antes de multiplicar/sumar.
+ - Se incrementó `versionCode` a 2 y `versionName` a `0.1.1`.
+-
+-### Validación de esta entrega
+-
+-- El parser se compiló con `kotlinc` y pasó 15 casos ejecutados en un harness local.
+-- El ZIP original fue comprobado antes de modificarlo.
+-- No se pudo realizar una compilación Android completa: este entorno carece de Gradle y Android SDK.
+-- No se ha generado APK, ni instalado o probado en un teléfono físico.
+-- No se ha creado commit remoto; el repositorio GitHub continúa vacío en la comprobación pública más reciente.
+--- a/temporizador-inteligente/app/build.gradle.kts
++++ b/temporizador-inteligente/app/build.gradle.kts
+@@ -10,8 +10,8 @@
+         applicationId = "com.temporizador.inteligente"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 2
+-        versionName = "0.1.1"
++        versionCode = 3
++        versionName = "0.1.2"
+     }
+ 
+     compileOptions {
+--- a/temporizador-inteligente/app/src/main/java/com/temporizador/inteligente/TimerNotifications.kt
++++ b/temporizador-inteligente/app/src/main/java/com/temporizador/inteligente/TimerNotifications.kt
+@@ -61,7 +61,7 @@
+             .setContentTitle("Temporizador en marcha")
+             .setContentText("Tiempo restante")
+             .setContentIntent(openApp)
+-            .setWhen(snapshot.deadlineElapsedRealtime)
++            .setWhen(snapshot.deadlineWallClock)
+             .setUsesChronometer(true)
+             .setChronometerCountDown(true)
+             .setOngoing(true)
