@@ -7,16 +7,16 @@ Este repositorio conserva **Temporizador Inteligente** y desarrolla **IRROVICAS*
 - **Temporizador Inteligente v0.1.2:** app Android autónoma; su job de CI y sus artefactos se mantienen separados.
 - **IRROVICAS:** tres APK independientes:
   - **SYSTEM:** gestión personal, intención, dirección y organización.
-  - **BLOCKADE:** evaluación local de reglas, coincidencia de destinos, simulación explicable y resolución de conflictos.
+  - **BLOCKADE:** evaluación local de reglas, coincidencia de destinos, editor de horarios multi-condición y simulación explicable.
   - **METRICS:** observabilidad y reportes.
 
 ## Estado de IRROVICAS
 
 - **SYSTEM Core 0.2.0:** once apartados personales locales con Room.
-- **BLOCKADE Core 0.4.0:** CRUD de reglas y horarios, emparejamiento comprobable de paquetes, dominios/subdominios, URL, palabras clave y contenido, simulador manual con explicación por regla, evaluación de condiciones, Allowlist y resolución determinista. Room migra sin borrar los borradores anteriores.
+- **BLOCKADE Core 0.5.0:** CRUD de reglas y horarios; emparejamiento de paquetes, dominios/subdominios, URL, palabras clave y contenido; editor de horarios con condiciones AND de tiempo, uso, aperturas, ubicación y Wi-Fi; simulación manual explicable; Allowlist y resolución determinista. La base Room v2 y la migración anterior se mantienen.
 - **METRICS Foundation:** eventos locales de demostración; captura desactivada por defecto.
 
-Las fuentes de SYSTEM se distribuyen en `irrovicas/system-core-v0.2.0-sources.tar.gz`. BLOCKADE se reconstruye desde el paquete base 0.2.0, aplica el parche de coincidencia de destinos 0.3.0 y luego el parche comprimido 0.4.0. GitHub Actions comprueba la base, aplica ambos parches y ejecuta pruebas, lint y compilación Android.
+Las fuentes de SYSTEM se distribuyen en `irrovicas/system-core-v0.2.0-sources.tar.gz`. BLOCKADE se reconstruye desde el paquete base 0.2.0 y aplica secuencialmente los parches 0.3.0, 0.4.0 y 0.5.0. GitHub Actions comprueba los hashes, aplica los parches y ejecuta pruebas, lint y compilación Android.
 
 ## Preparar fuentes para Android Studio
 
@@ -33,6 +33,9 @@ git apply --whitespace=error patches/blockade-core-v0.3.0.patch
 base64 --decode patches/blockade-core-v0.4.0.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.4.0.patch
 git apply --check /tmp/blockade-core-v0.4.0.patch
 git apply --whitespace=error /tmp/blockade-core-v0.4.0.patch
+base64 --decode patches/blockade-core-v0.5.0.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.5.0.patch
+git apply --check /tmp/blockade-core-v0.5.0.patch
+git apply --whitespace=error /tmp/blockade-core-v0.5.0.patch
 cd irrovicas
 gradle --no-daemon clean test testDebugUnitTest lintDebug assembleDebug
 ```
@@ -41,4 +44,4 @@ Los APK debug se generan en `apps/<app>/build/outputs/apk/debug/`. GitHub Action
 
 ## Límites funcionales actuales
 
-**SYSTEM decide; BLOCKADE ejecuta; METRICS observa.** BLOCKADE evalúa reglas contra un objetivo de prueba escrito manualmente, pero todavía no obtiene observaciones Android ni bloquea aplicaciones, webs, contenido o notificaciones. No consulta Usage Stats, no activa Accesibilidad ni VPN y no lee actividad real de otras aplicaciones. METRICS no recibe todavía eventos de enforcement ni transmite datos a terceros. Los proveedores Android se añadirán como capacidades explícitas, visibles y revocables, con permisos y pruebas separados.
+**SYSTEM decide; BLOCKADE ejecuta; METRICS observa.** BLOCKADE permite evaluar reglas contra objetivos y contextos de prueba introducidos manualmente, pero todavía no obtiene observaciones Android ni bloquea aplicaciones, webs, contenido o notificaciones. No consulta Usage Stats, no activa Accesibilidad ni VPN y no lee actividad real de otras aplicaciones. METRICS no recibe todavía eventos de enforcement ni transmite datos a terceros. Los proveedores Android se añadirán como capacidades explícitas, visibles y revocables, con permisos y pruebas separados.
