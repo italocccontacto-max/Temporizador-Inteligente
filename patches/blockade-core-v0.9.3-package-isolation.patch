@@ -1,18 +1,36 @@
 diff --git a/apps/blockade/build.gradle.kts b/apps/blockade/build.gradle.kts
+index fedb1a8..e209e3a 100644
 --- a/apps/blockade/build.gradle.kts
 +++ b/apps/blockade/build.gradle.kts
-@@ -10 +10 @@
+@@ -7,7 +7,7 @@ android {
+     namespace = "com.irrovicas.blockade"
+     compileSdk { version = release(37) { minorApiLevel = 2 } }
+     defaultConfig {
 -        applicationId = "com.irrovicas.ecosistema.blockade"
 +        applicationId = "com.irrovicas.ecosistema.blockade093"
+         minSdk = 35
+         targetSdk = 37
+         versionCode = 13
 diff --git a/apps/blockade/src/main/java/com/irrovicas/blockade/platform/BlockadeDeviceOwner.kt b/apps/blockade/src/main/java/com/irrovicas/blockade/platform/BlockadeDeviceOwner.kt
+index add4aec..7447c23 100644
 --- a/apps/blockade/src/main/java/com/irrovicas/blockade/platform/BlockadeDeviceOwner.kt
 +++ b/apps/blockade/src/main/java/com/irrovicas/blockade/platform/BlockadeDeviceOwner.kt
-@@ -16 +16 @@
+@@ -13,15 +13,15 @@ import android.os.Build
+ 
+ object BlockadeDeviceOwner {
+     const val PROVISIONING_COMMAND =
 -        "adb shell dpm set-device-owner --user 0 com.irrovicas.ecosistema.blockade/com.irrovicas.blockade.admin.IrrovicasAdminReceiver"
 +        "adb shell dpm set-device-owner --user 0 com.irrovicas.ecosistema.blockade093/com.irrovicas.blockade.admin.IrrovicasAdminReceiver"
-@@ -21 +21 @@
+ 
+     const val OWNER_LIST_COMMAND = "adb shell dpm list-owners"
+ 
+     const val REMOVAL_COMMAND =
 -        "adb shell dpm remove-active-admin --user 0 com.irrovicas.ecosistema.blockade/com.irrovicas.blockade.admin.IrrovicasAdminReceiver"
 +        "adb shell dpm remove-active-admin --user 0 com.irrovicas.ecosistema.blockade093/com.irrovicas.blockade.admin.IrrovicasAdminReceiver"
-@@ -24 +24 @@
+ 
+     const val CLASSIC_ADMIN_REMOVAL_COMMAND =
 -        "adb shell dpm remove-active-admin --user 0 com.irrovicas.ecosistema.blockade/com.irrovicas.blockade.platform.BlockadeDeviceAdminReceiver"
 +        "adb shell dpm remove-active-admin --user 0 com.irrovicas.ecosistema.blockade093/com.irrovicas.blockade.platform.BlockadeDeviceAdminReceiver"
+ 
+     private val safeLockTaskFeatures: Int
+         get() = DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD or
