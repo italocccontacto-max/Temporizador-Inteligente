@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/blockade-device-owner-0.9.0]
     paths:
       - "temporizador-inteligente-v0.1.1-candidato.zip"
       - "patches/temporizador-inteligente-v0.1.2.patch"
@@ -16,6 +16,7 @@ on:
       - "patches/blockade-core-v0.7.0-hotfix-01.patch.gz.b64"
       - "patches/blockade-core-v0.7.1-restore-preset-ui.patch.gz.b64"
       - "patches/blockade-core-v0.8.0-strict-mode.patch.gz.b64"
+      - "patches/blockade-core-v0.9.0-device-owner-u0.part-*"
       - "irrovicas/**"
       - ".github/workflows/build-apk.yml"
   workflow_dispatch:
@@ -66,7 +67,7 @@ jobs:
           retention-days: 30
 
   irrovicas:
-    name: IRROVICAS Core 0.8.0 — 3 APK
+    name: IRROVICAS Core 0.9.0 — 3 APK
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
@@ -134,6 +135,14 @@ jobs:
           echo "a7374949f4f49ffc897228be9aa40af1f3755b7521081e8d4a86dcb09087920d  /tmp/blockade-core-v0.8.0-strict-mode.patch" | sha256sum --check -
           git apply --check /tmp/blockade-core-v0.8.0-strict-mode.patch
           git apply --whitespace=error /tmp/blockade-core-v0.8.0-strict-mode.patch
+      - name: Reconstruct and apply BLOCKADE Core v0.9.0 Device Owner patch
+        run: |
+          cat patches/blockade-core-v0.9.0-device-owner-u0.part-* > /tmp/blockade-core-v0.9.0-device-owner.patch.gz.b64
+          echo "55e06e084c8931c24187e8c2748d92fb0d17d762db57539dbc85f8b0b32af476  /tmp/blockade-core-v0.9.0-device-owner.patch.gz.b64" | sha256sum --check -
+          base64 --decode /tmp/blockade-core-v0.9.0-device-owner.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.9.0-device-owner.patch
+          echo "16fed1509fde291ab1a1ed1104ef1092854b8bbde8e2473e04b68d0cbfe41067  /tmp/blockade-core-v0.9.0-device-owner.patch" | sha256sum --check -
+          git apply --check /tmp/blockade-core-v0.9.0-device-owner.patch
+          git apply --whitespace=error /tmp/blockade-core-v0.9.0-device-owner.patch
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
