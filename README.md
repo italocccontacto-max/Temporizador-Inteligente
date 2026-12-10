@@ -50,6 +50,10 @@ echo "c60ff4a9dad73298c0ed69da6108b2bf3ae8d4317f4f697811ab228183237535  patches/
 base64 --decode patches/blockade-core-v0.7.0-quick-settings.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.7.0-quick-settings.patch
 git apply --check /tmp/blockade-core-v0.7.0-quick-settings.patch
 git apply --whitespace=error /tmp/blockade-core-v0.7.0-quick-settings.patch
+echo "e794e969b901f83c74e5dc8aea0706664931780ac07470c6c2f55c5350a73dce  patches/blockade-core-v0.7.0-hotfix-01.patch.gz.b64" | sha256sum --check -
+base64 --decode patches/blockade-core-v0.7.0-hotfix-01.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.7.0-hotfix-01.patch
+git apply --check /tmp/blockade-core-v0.7.0-hotfix-01.patch
+git apply --whitespace=error /tmp/blockade-core-v0.7.0-hotfix-01.patch
 cd irrovicas
 gradle --no-daemon clean test testDebugUnitTest lintDebug assembleDebug
 ```
