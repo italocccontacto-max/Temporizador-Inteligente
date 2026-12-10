@@ -77,9 +77,9 @@ echo "ed5458f54f53400379f5cb8e2ca4500711a3e3214b17ede559f5dbf842e258b9  /tmp/blo
 git apply --check /tmp/blockade-core-v0.9.0-device-owner-compat-u3.patch
 git apply --whitespace=error /tmp/blockade-core-v0.9.0-device-owner-compat-u3.patch
 cat patches/blockade-core-v0.9.1-device-owner-recovery.patch.gz.b64 > /tmp/blockade-core-v0.9.1-device-owner-recovery.patch.gz.b64
-echo "10b26769baceca48a78131c42269b26629d14df9f2d1a3934043d223ed9b82e7  /tmp/blockade-core-v0.9.1-device-owner-recovery.patch.gz.b64" | sha256sum --check -
+echo "c3dfc892a3b2b5a692b63bb1381b6aa1eda783cb4e2120dc86456965082d1c68  /tmp/blockade-core-v0.9.1-device-owner-recovery.patch.gz.b64" | sha256sum --check -
 base64 --decode /tmp/blockade-core-v0.9.1-device-owner-recovery.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.9.1-device-owner-recovery.patch
-echo "250d34ddf9484859b379ee4ebef23420d167c4552c4583fef8bf262327a79645  /tmp/blockade-core-v0.9.1-device-owner-recovery.patch" | sha256sum --check -
+echo "e841e940cf94300d38eb9dd475995f130fa85ac2557112dbc203696548cacd4f  /tmp/blockade-core-v0.9.1-device-owner-recovery.patch" | sha256sum --check -
 git apply --check /tmp/blockade-core-v0.9.1-device-owner-recovery.patch
 git apply --whitespace=error /tmp/blockade-core-v0.9.1-device-owner-recovery.patch
 cd irrovicas
