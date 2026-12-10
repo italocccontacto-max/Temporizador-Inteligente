@@ -13,10 +13,10 @@ Este repositorio conserva **Temporizador Inteligente** y desarrolla **IRROVICAS*
 ## Estado de IRROVICAS
 
 - **SYSTEM Core 0.2.0:** once apartados personales locales con Room.
-- **BLOCKADE Core 0.8.0:** incluye lo anterior y añade Modo Estricto con estado persistente, PIN con hash PBKDF2, temporizador, cooldown, cargador, seguir horarios y combinaciones; impide editar reglas, pausar restricciones o detener Quick Block durante su vigencia; protección opcional contra desinstalación mediante Administrador de dispositivo clásico; interceptación opcional de Ajustes mediante Accesibilidad; liberación de emergencia a las 24 horas. No equivale a Device Owner ni garantiza control absoluto del sistema.
+- **BLOCKADE Core 0.9.0:** incluye el Modo Estricto de 0.8.0 y añade compatibilidad de diagnóstico DPC: distingue Device Owner, Profile Owner y administrador clásico consultando el estado que informa Android; incorpora el callback de aprovisionamiento y muestra el componente DPC. **La integración es de solo lectura:** BLOCKADE no se concede Device Owner a sí misma, no activa el aprovisionamiento ni cambia políticas DPM, restricciones de desinstalación o controles del dispositivo. La asignación y cualquier política deben quedar a cargo del administrador autorizado del dispositivo.
 - **METRICS:** recepción local de eventos BLOCKADE opt-in, protegida por permiso Android de firma compartida. METRICS no envía instrucciones de enforcement a BLOCKADE.
 
-Las fuentes de SYSTEM se distribuyen en `irrovicas/system-core-v0.2.0-sources.tar.gz`. BLOCKADE se reconstruye desde el paquete base 0.2.0 y aplica secuencialmente los parches 0.3.0, 0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.7.1 y 0.8.0. Los parches comprimidos se verifican por SHA-256 antes de aplicarlos. GitHub Actions ejecuta pruebas, lint y builds de las tres aplicaciones.
+Las fuentes de SYSTEM se distribuyen en `irrovicas/system-core-v0.2.0-sources.tar.gz`. BLOCKADE se reconstruye desde el paquete base 0.2.0 y aplica secuencialmente los parches 0.3.0, 0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.7.1, 0.8.0 y 0.9.0. Los parches comprimidos y fragmentados se verifican por SHA-256 antes de aplicarlos. GitHub Actions ejecuta pruebas, lint y builds de las tres aplicaciones.
 
 ## Preparar fuentes para Android Studio
 
@@ -64,6 +64,12 @@ base64 --decode patches/blockade-core-v0.8.0-strict-mode.patch.gz.b64 | gzip --d
 echo "a7374949f4f49ffc897228be9aa40af1f3755b7521081e8d4a86dcb09087920d  /tmp/blockade-core-v0.8.0-strict-mode.patch" | sha256sum --check -
 git apply --check /tmp/blockade-core-v0.8.0-strict-mode.patch
 git apply --whitespace=error /tmp/blockade-core-v0.8.0-strict-mode.patch
+cat patches/blockade-core-v0.9.0-dpc-diagnostics.part-* > /tmp/blockade-core-v0.9.0-dpc-diagnostics.patch.gz.b64
+echo "a25c4983462ad5ad219e61dc1c509f2fc574951ca5f5ffd3804dab1d4bbd20de  /tmp/blockade-core-v0.9.0-dpc-diagnostics.patch.gz.b64" | sha256sum --check -
+base64 --decode /tmp/blockade-core-v0.9.0-dpc-diagnostics.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.9.0-dpc-diagnostics.patch
+echo "dc202141caa3aad353422cf40ce19d55abc39343e0643505b8f33c0d08c3a1f9  /tmp/blockade-core-v0.9.0-dpc-diagnostics.patch" | sha256sum --check -
+git apply --check /tmp/blockade-core-v0.9.0-dpc-diagnostics.patch
+git apply --whitespace=error /tmp/blockade-core-v0.9.0-dpc-diagnostics.patch
 cd irrovicas
 gradle --no-daemon clean test testDebugUnitTest lintDebug assembleDebug
 ```
@@ -72,7 +78,7 @@ Los APK debug se generan en `apps/<app>/build/outputs/apk/debug/`. GitHub Action
 
 ## Funciones que siguen pendientes
 
-El avance 0.8.0 todavía no completa todos los requisitos originales. Permanecen pendientes el proveedor real de bloqueo web/URL, los adaptadores específicos para Reels/Shorts/Stories/Channels/Statuses, un proveedor de contenido adulto, el auto-bloqueo de apps recién instaladas, detección de navegadores no compatibles, proveedores automáticos de ubicación y Wi-Fi, hábitos/enfoque avanzados, tendencias/ahorro de tiempo, backup/restore y pruebas instrumentadas en hardware real.
+El avance 0.9.0 todavía no completa todos los requisitos originales. Permanecen pendientes el proveedor real de bloqueo web/URL, los adaptadores específicos para Reels/Shorts/Stories/Channels/Statuses, un proveedor de contenido adulto, el auto-bloqueo de apps recién instaladas, detección de navegadores no compatibles, proveedores automáticos de ubicación y Wi-Fi, hábitos/enfoque avanzados, tendencias/ahorro de tiempo, backup/restore y pruebas instrumentadas en hardware real.
 
 **Límites del Modo Estricto:** la protección de desinstalación usa el Administrador de dispositivo clásico y no impide todos los métodos de recuperación del sistema; el bloqueo de Ajustes es una interceptación basada en Accesibilidad y depende del fabricante; aprobación por contacto, Recent Apps y pantalla dividida todavía no están implementados. La salida de emergencia de 24 horas protege frente a bloqueos accidentales. Android/OEM conserva el control final y puede detener servicios, revocar permisos, reiniciar en Modo Seguro o permitir acceso a superficies del sistema.
 
