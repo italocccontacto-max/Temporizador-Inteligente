@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/export-irrovicas-source.yml"
       - "patches/blockade-core-v0.7.0-quick-settings.patch.gz.b64"
+      - "patches/blockade-core-v0.7.0-hotfix-01.patch.gz.b64"
   workflow_dispatch:
 
 permissions:
@@ -60,6 +61,13 @@ jobs:
           echo "013cab110b146c637d12e3548fa816b0035c434a53f5773f018539666051e5e0  /tmp/blockade-core-v0.7.0-quick-settings.patch" | sha256sum --check -
           git apply --check /tmp/blockade-core-v0.7.0-quick-settings.patch
           git apply --whitespace=error /tmp/blockade-core-v0.7.0-quick-settings.patch
+      - name: Apply BLOCKADE Core v0.7.0 DataStore typing hotfix
+        run: |
+          echo "e794e969b901f83c74e5dc8aea0706664931780ac07470c6c2f55c5350a73dce  patches/blockade-core-v0.7.0-hotfix-01.patch.gz.b64" | sha256sum --check -
+          base64 --decode patches/blockade-core-v0.7.0-hotfix-01.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.7.0-hotfix-01.patch
+          echo "119b958394fd402386a49600a137e5167743601de3f90031259467379cf6f160  /tmp/blockade-core-v0.7.0-hotfix-01.patch" | sha256sum --check -
+          git apply --check /tmp/blockade-core-v0.7.0-hotfix-01.patch
+          git apply --whitespace=error /tmp/blockade-core-v0.7.0-hotfix-01.patch
       - name: Package reconstructed source tree
         run: |
           zip -qr irrovicas-core-0.7.0-source.zip irrovicas
