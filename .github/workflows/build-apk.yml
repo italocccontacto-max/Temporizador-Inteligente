@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main, feat/blockade-device-owner-0.9.0]
+    branches: [main, feat/blockade-device-owner-0.9.0, feat/blockade-device-owner-recovery-0.9.1]
     paths:
       - "temporizador-inteligente-v0.1.1-candidato.zip"
       - "patches/temporizador-inteligente-v0.1.2.patch"
@@ -18,6 +18,7 @@ on:
       - "patches/blockade-core-v0.8.0-strict-mode.patch.gz.b64"
       - "patches/blockade-core-v0.9.0-device-owner-u2.patch.gz.b64"
       - "patches/blockade-core-v0.9.0-device-owner-compat-u3.patch.gz.b64"
+      - "patches/blockade-core-v0.9.1-device-owner-recovery.patch.gz.b64"
       - "irrovicas/**"
       - ".github/workflows/build-apk.yml"
   workflow_dispatch:
@@ -68,7 +69,7 @@ jobs:
           retention-days: 30
 
   irrovicas:
-    name: IRROVICAS Core 0.9.0 — 3 APK
+    name: IRROVICAS Core 0.9.1 — 3 APK
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
@@ -152,6 +153,13 @@ jobs:
           echo "ed5458f54f53400379f5cb8e2ca4500711a3e3214b17ede559f5dbf842e258b9  /tmp/blockade-core-v0.9.0-device-owner-compat.patch" | sha256sum --check -
           git apply --check /tmp/blockade-core-v0.9.0-device-owner-compat.patch
           git apply --whitespace=error /tmp/blockade-core-v0.9.0-device-owner-compat.patch
+      - name: Apply BLOCKADE Core v0.9.1 Device Owner recovery patch
+        run: |
+          echo "10b26769baceca48a78131c42269b26629d14df9f2d1a3934043d223ed9b82e7  patches/blockade-core-v0.9.1-device-owner-recovery.patch.gz.b64" | sha256sum --check -
+          base64 --decode patches/blockade-core-v0.9.1-device-owner-recovery.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.9.1-device-owner-recovery.patch
+          echo "250d34ddf9484859b379ee4ebef23420d167c4552c4583fef8bf262327a79645  /tmp/blockade-core-v0.9.1-device-owner-recovery.patch" | sha256sum --check -
+          git apply --check /tmp/blockade-core-v0.9.1-device-owner-recovery.patch
+          git apply --whitespace=error /tmp/blockade-core-v0.9.1-device-owner-recovery.patch
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -186,18 +194,18 @@ jobs:
           cp irrovicas/apps/metrics/build/outputs/apk/debug/metrics-debug.apk irrovicas-output/IRROVICAS-METRICS-debug.apk
       - uses: actions/upload-artifact@v7
         with:
-          name: irrovicas-core-0.9.0-apks
+          name: irrovicas-core-0.9.1-apks
           path: irrovicas-output/*.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Package reconstructed IRROVICAS source snapshot
         run: |
-          zip -qr irrovicas-core-0.9.0-source.zip irrovicas -x "*/build/*" "*/.gradle/*"
-          sha256sum irrovicas-core-0.9.0-source.zip
+          zip -qr irrovicas-core-0.9.1-source.zip irrovicas -x "*/build/*" "*/.gradle/*"
+          sha256sum irrovicas-core-0.9.1-source.zip
       - uses: actions/upload-artifact@v7
         with:
-          name: irrovicas-core-0.9.0-source
-          path: irrovicas-core-0.9.0-source.zip
+          name: irrovicas-core-0.9.1-source
+          path: irrovicas-core-0.9.1-source.zip
           if-no-files-found: error
           retention-days: 30
