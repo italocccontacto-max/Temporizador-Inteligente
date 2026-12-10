@@ -15,6 +15,7 @@ on:
       - "patches/blockade-core-v0.7.0-quick-settings.patch.gz.b64"
       - "patches/blockade-core-v0.7.0-hotfix-01.patch.gz.b64"
       - "patches/blockade-core-v0.7.1-restore-preset-ui.patch.gz.b64"
+      - "patches/blockade-core-v0.8.0-strict-mode.patch.gz.b64"
       - "irrovicas/**"
       - ".github/workflows/build-apk.yml"
   workflow_dispatch:
@@ -65,7 +66,7 @@ jobs:
           retention-days: 30
 
   irrovicas:
-    name: IRROVICAS Core 0.7.1 — 3 APK
+    name: IRROVICAS Core 0.8.0 — 3 APK
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
@@ -126,6 +127,13 @@ jobs:
           echo "5c743d575c295721d0cfef483dbb0c2c279df4ab3346518a0321154fcf8cb674  /tmp/blockade-core-v0.7.1-restore-preset-ui.patch" | sha256sum --check -
           git apply --check /tmp/blockade-core-v0.7.1-restore-preset-ui.patch
           git apply --whitespace=error /tmp/blockade-core-v0.7.1-restore-preset-ui.patch
+      - name: Apply BLOCKADE Core v0.8.0 Strict Mode patch
+        run: |
+          echo "b0c7f142427216bd2acd18737c5b475fcd57a6cc02f721d0269a67106c64a055  patches/blockade-core-v0.8.0-strict-mode.patch.gz.b64" | sha256sum --check -
+          base64 --decode patches/blockade-core-v0.8.0-strict-mode.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.8.0-strict-mode.patch
+          echo "a7374949f4f49ffc897228be9aa40af1f3755b7521081e8d4a86dcb09087920d  /tmp/blockade-core-v0.8.0-strict-mode.patch" | sha256sum --check -
+          git apply --check /tmp/blockade-core-v0.8.0-strict-mode.patch
+          git apply --whitespace=error /tmp/blockade-core-v0.8.0-strict-mode.patch
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -160,18 +168,18 @@ jobs:
           cp irrovicas/apps/metrics/build/outputs/apk/debug/metrics-debug.apk irrovicas-output/IRROVICAS-METRICS-debug.apk
       - uses: actions/upload-artifact@v7
         with:
-          name: irrovicas-core-0.7.1-apks
+          name: irrovicas-core-0.8.0-apks
           path: irrovicas-output/*.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Package reconstructed IRROVICAS source snapshot
         run: |
-          zip -qr irrovicas-core-0.7.1-source.zip irrovicas -x "*/build/*" "*/.gradle/*"
+          zip -qr irrovicas-core-0.8.0-source.zip irrovicas -x "*/build/*" "*/.gradle/*"
           sha256sum irrovicas-core-0.7.1-source.zip
       - uses: actions/upload-artifact@v7
         with:
-          name: irrovicas-core-0.7.1-source
+          name: irrovicas-core-0.8.0-source
           path: irrovicas-core-0.7.1-source.zip
           if-no-files-found: error
           retention-days: 30
