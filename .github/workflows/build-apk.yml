@@ -177,18 +177,18 @@ jobs:
           cp irrovicas/apps/metrics/build/outputs/apk/debug/metrics-debug.apk irrovicas-output/IRROVICAS-METRICS-debug.apk
       - uses: actions/upload-artifact@v7
         with:
-          name: irrovicas-core-0.8.0-apks
+          name: irrovicas-core-0.9.0-apks
           path: irrovicas-output/*.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Package reconstructed IRROVICAS source snapshot
         run: |
-          zip -qr irrovicas-core-0.8.0-source.zip irrovicas -x "*/build/*" "*/.gradle/*"
-          sha256sum irrovicas-core-0.8.0-source.zip
+          zip -qr irrovicas-core-0.9.0-source.zip irrovicas -x "*/build/*" "*/.gradle/*"
+          sha256sum irrovicas-core-0.9.0-source.zip
       - uses: actions/upload-artifact@v7
         with:
-          name: irrovicas-core-0.8.0-source
-          path: irrovicas-core-0.8.0-source.zip
+          name: irrovicas-core-0.9.0-source
+          path: irrovicas-core-0.9.0-source.zip
           if-no-files-found: error
           retention-days: 30
