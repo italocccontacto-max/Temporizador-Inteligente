@@ -88,7 +88,7 @@ jobs:
       - name: Reconstruct and apply BLOCKADE Core v0.9.0 Device Owner patch
         run: |
           cat patches/blockade-core-v0.9.0-device-owner-u3.patch.gz.b64 > /tmp/blockade-core-v0.9.0-device-owner.patch.gz.b64
-          echo "bfdb4084bdf83a735ee0f09bb27dee44660141799d751684a7a91c7f5a176dca  /tmp/blockade-core-v0.9.0-device-owner.patch.gz.b64" | sha256sum --check -
+          echo "969377807f51d882d4e3d03abc6fd9ed2228032238e0fbdd4665f25387cb6f9d  /tmp/blockade-core-v0.9.0-device-owner.patch.gz.b64" | sha256sum --check -
           base64 --decode /tmp/blockade-core-v0.9.0-device-owner.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.9.0-device-owner.patch
           echo "8ad6c6757293e3de19571f1490311a438d92b2049183eb13bdca0f71a31cc322  /tmp/blockade-core-v0.9.0-device-owner.patch" | sha256sum --check -
           git apply --check /tmp/blockade-core-v0.9.0-device-owner.patch
