@@ -97,7 +97,7 @@ jobs:
       - name: Add legacy Device Owner component compatibility
         run: |
           cat patches/blockade-core-v0.9.0-device-owner-compat-u3.patch.gz.b64 > /tmp/blockade-core-v0.9.0-device-owner-compat.patch.gz.b64
-          echo "018de7c0a3a7f50e4a240fa5bdb5b6c17b0203efd7118d842efede4054e7f75f  /tmp/blockade-core-v0.9.0-device-owner-compat.patch.gz.b64" | sha256sum --check -
+          echo "0dca6e9a07924e921c5a218ec7ad628b94df3a289c1d6798cae8336ef7d08fb8  /tmp/blockade-core-v0.9.0-device-owner-compat.patch.gz.b64" | sha256sum --check -
           base64 --decode /tmp/blockade-core-v0.9.0-device-owner-compat.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.9.0-device-owner-compat.patch
           echo "ed5458f54f53400379f5cb8e2ca4500711a3e3214b17ede559f5dbf842e258b9  /tmp/blockade-core-v0.9.0-device-owner-compat.patch" | sha256sum --check -
           git apply --check /tmp/blockade-core-v0.9.0-device-owner-compat.patch
