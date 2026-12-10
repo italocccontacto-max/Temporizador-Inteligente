@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Apply the BLOCKADE 0.9.2 standalone-install identity to reconstructed 0.9.1 sources."""
 from pathlib import Path
 
 ROOT = Path("irrovicas")
