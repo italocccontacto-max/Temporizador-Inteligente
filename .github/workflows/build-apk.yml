@@ -167,6 +167,7 @@ jobs:
       - name: Apply BLOCKADE Core v0.9.3 enforcement fix
         run: |
           base64 --decode patches/blockade-core-v0.9.3-functional.patch.xz.b64 | xz --decompress > /tmp/blockade-core-v0.9.3-functional.patch
+          cd irrovicas
           git apply --check /tmp/blockade-core-v0.9.3-functional.patch
           git apply --whitespace=error /tmp/blockade-core-v0.9.3-functional.patch
       - uses: actions/setup-java@v6
