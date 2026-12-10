@@ -9,7 +9,8 @@ on:
       - "patches/blockade-core-v0.7.0-hotfix-01.patch.gz.b64"
       - "patches/blockade-core-v0.7.1-restore-preset-ui.patch.gz.b64"
       - "patches/blockade-core-v0.8.0-strict-mode.patch.gz.b64"
-      - "patches/blockade-core-v0.9.0-device-owner-u3.patch.gz.b64"
+      - "patches/blockade-core-v0.9.0-device-owner-u2.patch.gz.b64"
+      - "patches/blockade-core-v0.9.0-device-owner-compat-u3.patch.gz.b64"
   workflow_dispatch:
 
 permissions:
@@ -85,14 +86,22 @@ jobs:
           echo "a7374949f4f49ffc897228be9aa40af1f3755b7521081e8d4a86dcb09087920d  /tmp/blockade-core-v0.8.0-strict-mode.patch" | sha256sum --check -
           git apply --check /tmp/blockade-core-v0.8.0-strict-mode.patch
           git apply --whitespace=error /tmp/blockade-core-v0.8.0-strict-mode.patch
-      - name: Reconstruct and apply BLOCKADE Core v0.9.0 Device Owner patch
+      - name: Reconstruct and apply BLOCKADE Core v0.9.0 Device Owner base patch
         run: |
-          cat patches/blockade-core-v0.9.0-device-owner-u3.patch.gz.b64 > /tmp/blockade-core-v0.9.0-device-owner.patch.gz.b64
-          echo "969377807f51d882d4e3d03abc6fd9ed2228032238e0fbdd4665f25387cb6f9d  /tmp/blockade-core-v0.9.0-device-owner.patch.gz.b64" | sha256sum --check -
-          base64 --decode /tmp/blockade-core-v0.9.0-device-owner.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.9.0-device-owner.patch
-          echo "8ad6c6757293e3de19571f1490311a438d92b2049183eb13bdca0f71a31cc322  /tmp/blockade-core-v0.9.0-device-owner.patch" | sha256sum --check -
-          git apply --check /tmp/blockade-core-v0.9.0-device-owner.patch
-          git apply --whitespace=error /tmp/blockade-core-v0.9.0-device-owner.patch
+          cat patches/blockade-core-v0.9.0-device-owner-u2.patch.gz.b64 > /tmp/blockade-core-v0.9.0-device-owner-base.patch.gz.b64
+          echo "ea23b6232c5007c3fb49208518f9564edce8fb764484a08e86f71b2650a27220  /tmp/blockade-core-v0.9.0-device-owner-base.patch.gz.b64" | sha256sum --check -
+          base64 --decode /tmp/blockade-core-v0.9.0-device-owner-base.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.9.0-device-owner-base.patch
+          echo "674eb8f322478cdf1f028bea4585033a570280f717e3eb3875860b8f6ae85180  /tmp/blockade-core-v0.9.0-device-owner-base.patch" | sha256sum --check -
+          git apply --check /tmp/blockade-core-v0.9.0-device-owner-base.patch
+          git apply --whitespace=error /tmp/blockade-core-v0.9.0-device-owner-base.patch
+      - name: Add legacy Device Owner component compatibility
+        run: |
+          cat patches/blockade-core-v0.9.0-device-owner-compat-u3.patch.gz.b64 > /tmp/blockade-core-v0.9.0-device-owner-compat.patch.gz.b64
+          echo "018de7c0a3a7f50e4a240fa5bdb5b6c17b0203efd7118d842efede4054e7f75f  /tmp/blockade-core-v0.9.0-device-owner-compat.patch.gz.b64" | sha256sum --check -
+          base64 --decode /tmp/blockade-core-v0.9.0-device-owner-compat.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.9.0-device-owner-compat.patch
+          echo "ed5458f54f53400379f5cb8e2ca4500711a3e3214b17ede559f5dbf842e258b9  /tmp/blockade-core-v0.9.0-device-owner-compat.patch" | sha256sum --check -
+          git apply --check /tmp/blockade-core-v0.9.0-device-owner-compat.patch
+          git apply --whitespace=error /tmp/blockade-core-v0.9.0-device-owner-compat.patch
       - name: Package reconstructed source tree
         run: |
           zip -qr irrovicas-core-0.9.0-source.zip irrovicas
