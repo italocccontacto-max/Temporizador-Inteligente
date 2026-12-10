@@ -152,10 +152,10 @@ jobs:
       - name: Package reconstructed IRROVICAS source snapshot
         run: |
           zip -qr irrovicas-core-0.7.0-source.zip irrovicas -x "*/build/*" "*/.gradle/*"
-          sha256sum irrovicas-core-0.6.0-source.zip
+          sha256sum irrovicas-core-0.7.0-source.zip
       - uses: actions/upload-artifact@v7
         with:
           name: irrovicas-core-0.7.0-source
-          path: irrovicas-core-0.6.0-source.zip
+          path: irrovicas-core-0.7.0-source.zip
           if-no-files-found: error
           retention-days: 30
