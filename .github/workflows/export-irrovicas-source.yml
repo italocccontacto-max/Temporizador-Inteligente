@@ -7,6 +7,7 @@ on:
       - ".github/workflows/export-irrovicas-source.yml"
       - "patches/blockade-core-v0.7.0-quick-settings.patch.gz.b64"
       - "patches/blockade-core-v0.7.0-hotfix-01.patch.gz.b64"
+      - "patches/blockade-core-v0.7.1-restore-preset-ui.patch.gz.b64"
   workflow_dispatch:
 
 permissions:
@@ -14,7 +15,7 @@ permissions:
 
 jobs:
   export:
-    name: Reconstruct BLOCKADE 0.7.0 source
+    name: Reconstruct BLOCKADE 0.7.1 source
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -68,13 +69,20 @@ jobs:
           echo "119b958394fd402386a49600a137e5167743601de3f90031259467379cf6f160  /tmp/blockade-core-v0.7.0-hotfix-01.patch" | sha256sum --check -
           git apply --check /tmp/blockade-core-v0.7.0-hotfix-01.patch
           git apply --whitespace=error /tmp/blockade-core-v0.7.0-hotfix-01.patch
+      - name: Apply BLOCKADE Core v0.7.1 restore-preset UI patch
+        run: |
+          echo "1caf587bb04a1566abdd8d0252ae5255f1dd0d0a4e37e80bf89da51dc0fd62c0  patches/blockade-core-v0.7.1-restore-preset-ui.patch.gz.b64" | sha256sum --check -
+          base64 --decode patches/blockade-core-v0.7.1-restore-preset-ui.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.7.1-restore-preset-ui.patch
+          echo "5c743d575c295721d0cfef483dbb0c2c279df4ab3346518a0321154fcf8cb674  /tmp/blockade-core-v0.7.1-restore-preset-ui.patch" | sha256sum --check -
+          git apply --check /tmp/blockade-core-v0.7.1-restore-preset-ui.patch
+          git apply --whitespace=error /tmp/blockade-core-v0.7.1-restore-preset-ui.patch
       - name: Package reconstructed source tree
         run: |
-          zip -qr irrovicas-core-0.7.0-source.zip irrovicas
-          sha256sum irrovicas-core-0.7.0-source.zip
+          zip -qr irrovicas-core-0.7.1-source.zip irrovicas
+          sha256sum irrovicas-core-0.7.1-source.zip
       - uses: actions/upload-artifact@v7
         with:
-          name: irrovicas-core-0.7.0-source
-          path: irrovicas-core-0.7.0-source.zip
+          name: irrovicas-core-0.7.1-source
+          path: irrovicas-core-0.7.1-source.zip
           if-no-files-found: error
           retention-days: 30
