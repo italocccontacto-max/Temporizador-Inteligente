@@ -13,10 +13,10 @@ Este repositorio conserva **Temporizador Inteligente** y desarrolla **IRROVICAS*
 ## Estado de IRROVICAS
 
 - **SYSTEM Core 0.2.0:** once apartados personales locales con Room.
-- **BLOCKADE Core 0.9.1:** conserva Modo Estricto persistente, PIN con hash PBKDF2, temporizador, cooldown, cargador, seguir horarios y combinaciones. Añade **Device Owner opcional + Lock Task**: detecta el rol real con Android, deja el uso desactivado por defecto y solo permite que BLOCKADE entre en Lock Task durante una sesión explícitamente configurada. Conserva la pantalla de bloqueo y el menú global de encendido; no oculta los mecanismos básicos de recuperación. Mantiene el receptor `.admin.IrrovicasAdminReceiver` de la implementación anterior y el receptor clásico del ecosistema. Finalizar Modo Estricto limpia la allowlist temporal, pero no desasigna Device Owner. El APK debug 0.9.1 se marca testOnly y la UI incluye consulta y comando ADB para retirarlo tras verificar el componente exacto; requiere instalación por ADB y firma compatible. No garantiza un bloqueo imposible de interrumpir ni ha sido probado físicamente en el Motorola.
+- **BLOCKADE Core 0.9.2:** conserva Modo Estricto persistente, PIN con hash PBKDF2, temporizador, cooldown, cargador, seguir horarios y combinaciones. Añade **Device Owner opcional + Lock Task**: detecta el rol real con Android, deja el uso desactivado por defecto y solo permite que BLOCKADE entre en Lock Task durante una sesión explícitamente configurada. Conserva la pantalla de bloqueo y el menú global de encendido; no oculta los mecanismos básicos de recuperación. Conserva la clase receptora DPC `.admin.IrrovicasAdminReceiver` bajo el nuevo package ID y el receptor clásico del ecosistema. Finalizar Modo Estricto limpia la allowlist temporal, pero no desasigna Device Owner. El APK debug 0.9.2 se marca testOnly y la UI incluye consulta y comando ADB para retirarlo tras verificar el componente exacto; requiere instalación por ADB y firma compatible. No garantiza un bloqueo imposible de interrumpir ni ha sido probado físicamente en el Motorola.
 - **METRICS:** recepción local de eventos BLOCKADE opt-in, protegida por permiso Android de firma compartida. METRICS no envía instrucciones de enforcement a BLOCKADE.
 
-Las fuentes de SYSTEM se distribuyen en `irrovicas/system-core-v0.2.0-sources.tar.gz`. BLOCKADE se reconstruye desde el paquete base 0.2.0 y aplica secuencialmente los parches 0.3.0, 0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.7.1, 0.8.0, 0.9.0 (Device Owner y compatibilidad heredada) y 0.9.1 (recuperación ADB y testOnly solo en debug). Los parches comprimidos y fragmentados se verifican por SHA-256 antes de aplicarlos. GitHub Actions ejecuta pruebas, lint y builds de las tres aplicaciones.
+Las fuentes de SYSTEM se distribuyen en `irrovicas/system-core-v0.2.0-sources.tar.gz`. BLOCKADE se reconstruye desde el paquete base 0.2.0 y aplica secuencialmente los parches 0.3.0, 0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.7.1, 0.8.0, 0.9.0 (Device Owner y compatibilidad heredada) y 0.9.1 (recuperación ADB y testOnly solo en debug) y 0.9.2 (applicationId independiente para instalación paralela). Los parches comprimidos y fragmentados se verifican por SHA-256 antes de aplicarlos. GitHub Actions ejecuta pruebas, lint y builds de las tres aplicaciones.
 
 ## Preparar fuentes para Android Studio
 
@@ -82,6 +82,7 @@ base64 --decode /tmp/blockade-core-v0.9.1-device-owner-recovery.patch.gz.b64 | g
 echo "e841e940cf94300d38eb9dd475995f130fa85ac2557112dbc203696548cacd4f  /tmp/blockade-core-v0.9.1-device-owner-recovery.patch" | sha256sum --check -
 git apply --check /tmp/blockade-core-v0.9.1-device-owner-recovery.patch
 git apply --whitespace=error /tmp/blockade-core-v0.9.1-device-owner-recovery.patch
+python3 scripts/apply-blockade-v0.9.2-application-id.py
 cd irrovicas
 gradle --no-daemon clean test testDebugUnitTest lintDebug assembleDebug
 ```
@@ -90,10 +91,12 @@ Los APK debug se generan en `apps/<app>/build/outputs/apk/debug/`. GitHub Action
 
 ## Funciones que siguen pendientes
 
-**Device Owner y recuperación:** la variante debug 0.9.1 tiene `android:testOnly=true` para el procedimiento `dpm remove-active-admin`; la variante release no. Antes de ejecutarlo se debe consultar `dpm list-owners`, comprobar el componente exacto y respetar la compatibilidad de firma. El APK debug se instala con ADB (`adb install -t`), no desde el gestor de archivos.
+**Identidad instalable:** BLOCKADE 0.9.2 usa `applicationId` `com.irrovicas.ecosistema.blockade`, distinto de `com.irrovicas.blockade` usado por la app anterior. No reemplaza la app existente ni migra sus datos. Android mantiene un solo Device Owner activo por dispositivo/usuario; mientras el paquete anterior conserve ese rol, la nueva instalación no podrá convertirse simultáneamente en Device Owner.
+
+**Device Owner y recuperación:** la variante debug 0.9.2 tiene `android:testOnly=true` para el procedimiento `dpm remove-active-admin`; la variante release no. Antes de ejecutarlo se debe consultar `dpm list-owners`, comprobar el componente exacto y respetar la compatibilidad de firma. El APK debug se instala con ADB (`adb install -t`), no desde el gestor de archivos.
 
 
-El avance 0.9.1 todavía no completa todos los requisitos originales. Permanecen pendientes el proveedor real de bloqueo web/URL, los adaptadores específicos para Reels/Shorts/Stories/Channels/Statuses, un proveedor de contenido adulto, el auto-bloqueo de apps recién instaladas, detección de navegadores no compatibles, proveedores automáticos de ubicación y Wi-Fi, hábitos/enfoque avanzados, tendencias/ahorro de tiempo, backup/restore y pruebas instrumentadas en hardware real.
+El avance 0.9.2 todavía no completa todos los requisitos originales. Permanecen pendientes el proveedor real de bloqueo web/URL, los adaptadores específicos para Reels/Shorts/Stories/Channels/Statuses, un proveedor de contenido adulto, el auto-bloqueo de apps recién instaladas, detección de navegadores no compatibles, proveedores automáticos de ubicación y Wi-Fi, hábitos/enfoque avanzados, tendencias/ahorro de tiempo, backup/restore y pruebas instrumentadas en hardware real.
 
 **Límites del Modo Estricto:** la protección de desinstalación usa el Administrador de dispositivo clásico y no impide todos los métodos de recuperación del sistema; el bloqueo de Ajustes es una interceptación basada en Accesibilidad y depende del fabricante; aprobación por contacto, Recent Apps y pantalla dividida todavía no están implementados. La salida de emergencia de 24 horas protege frente a bloqueos accidentales. Android/OEM conserva el control final y puede detener servicios, revocar permisos, reiniciar en Modo Seguro o permitir acceso a superficies del sistema.
 
