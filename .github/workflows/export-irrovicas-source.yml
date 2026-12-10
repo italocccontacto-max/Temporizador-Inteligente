@@ -2,7 +2,7 @@ name: Export IRROVICAS source snapshot
 
 on:
   push:
-    branches: [main, feat/blockade-device-owner-0.9.0]
+    branches: [main, feat/blockade-device-owner-0.9.0, feat/blockade-device-owner-recovery-0.9.1]
     paths:
       - ".github/workflows/export-irrovicas-source.yml"
       - "patches/blockade-core-v0.7.0-quick-settings.patch.gz.b64"
@@ -11,6 +11,7 @@ on:
       - "patches/blockade-core-v0.8.0-strict-mode.patch.gz.b64"
       - "patches/blockade-core-v0.9.0-device-owner-u2.patch.gz.b64"
       - "patches/blockade-core-v0.9.0-device-owner-compat-u3.patch.gz.b64"
+      - "patches/blockade-core-v0.9.1-device-owner-recovery.patch.gz.b64"
   workflow_dispatch:
 
 permissions:
@@ -18,7 +19,7 @@ permissions:
 
 jobs:
   export:
-    name: Reconstruct BLOCKADE 0.9.0 source
+    name: Reconstruct BLOCKADE 0.9.1 source
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -102,13 +103,20 @@ jobs:
           echo "ed5458f54f53400379f5cb8e2ca4500711a3e3214b17ede559f5dbf842e258b9  /tmp/blockade-core-v0.9.0-device-owner-compat.patch" | sha256sum --check -
           git apply --check /tmp/blockade-core-v0.9.0-device-owner-compat.patch
           git apply --whitespace=error /tmp/blockade-core-v0.9.0-device-owner-compat.patch
+      - name: Apply BLOCKADE Core v0.9.1 Device Owner recovery patch
+        run: |
+          echo "c3dfc892a3b2b5a692b63bb1381b6aa1eda783cb4e2120dc86456965082d1c68  patches/blockade-core-v0.9.1-device-owner-recovery.patch.gz.b64" | sha256sum --check -
+          base64 --decode patches/blockade-core-v0.9.1-device-owner-recovery.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.9.1-device-owner-recovery.patch
+          echo "e841e940cf94300d38eb9dd475995f130fa85ac2557112dbc203696548cacd4f  /tmp/blockade-core-v0.9.1-device-owner-recovery.patch" | sha256sum --check -
+          git apply --check /tmp/blockade-core-v0.9.1-device-owner-recovery.patch
+          git apply --whitespace=error /tmp/blockade-core-v0.9.1-device-owner-recovery.patch
       - name: Package reconstructed source tree
         run: |
-          zip -qr irrovicas-core-0.9.0-source.zip irrovicas
-          sha256sum irrovicas-core-0.9.0-source.zip
+          zip -qr irrovicas-core-0.9.1-source.zip irrovicas
+          sha256sum irrovicas-core-0.9.1-source.zip
       - uses: actions/upload-artifact@v7
         with:
-          name: irrovicas-core-0.9.0-source
-          path: irrovicas-core-0.9.0-source.zip
+          name: irrovicas-core-0.9.1-source
+          path: irrovicas-core-0.9.1-source.zip
           if-no-files-found: error
           retention-days: 30
