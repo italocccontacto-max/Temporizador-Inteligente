@@ -1,0 +1,64 @@
+name: Export IRROVICAS source snapshot
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/export-irrovicas-source.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    name: Reconstruct BLOCKADE 0.6.0 source
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Apply SYSTEM Core v0.2.0 source package
+        run: |
+          echo "e5b2f94e6fd615039de6ce14c8d993b3103d3a171e354c9f6544a9c106914ec3  irrovicas/system-core-v0.2.0-sources.tar.gz" | sha256sum --check -
+          tar -xzf irrovicas/system-core-v0.2.0-sources.tar.gz -C .
+      - name: Assemble and verify BLOCKADE Core v0.2.0 source package
+        run: |
+          cat irrovicas/blockade-core-v0.2.0.part-* > /tmp/blockade-core-v0.2.0-sources.tar.xz
+          echo "65a7bfa0c0f05c61d4bba65dd0d19a9ae5306edc39c7d410bd7ce9031972dff7  /tmp/blockade-core-v0.2.0-sources.tar.xz" | sha256sum --check -
+          tar -xJf /tmp/blockade-core-v0.2.0-sources.tar.xz -C .
+      - name: Apply BLOCKADE Core v0.3.0 patch
+        run: |
+          git apply --check patches/blockade-core-v0.3.0.patch
+          git apply --whitespace=error patches/blockade-core-v0.3.0.patch
+      - name: Apply BLOCKADE Core v0.4.0 patch
+        run: |
+          base64 --decode patches/blockade-core-v0.4.0.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.4.0.patch
+          git apply --check /tmp/blockade-core-v0.4.0.patch
+          git apply --whitespace=error /tmp/blockade-core-v0.4.0.patch
+      - name: Apply BLOCKADE Core v0.5.0 patch
+        run: |
+          base64 --decode patches/blockade-core-v0.5.0.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.5.0.patch
+          git apply --check /tmp/blockade-core-v0.5.0.patch
+          git apply --whitespace=error /tmp/blockade-core-v0.5.0.patch
+      - name: Reconstruct and verify BLOCKADE Core v0.6.0
+        run: |
+          cat patches/blockade-core-v0.6.0.part-* > /tmp/blockade-core-v0.6.0.patch.gz.b64
+          echo "7cba77ef8510c9596fa68e640e931d6c4160597549e82287990fbe49b52688c8  /tmp/blockade-core-v0.6.0.patch.gz.b64" | sha256sum --check -
+          base64 --decode /tmp/blockade-core-v0.6.0.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.6.0.patch
+          echo "97820f417a723ab8a11c317271f7bb89f3b381a1d7f7e68c3d235045ee009e18  /tmp/blockade-core-v0.6.0.patch" | sha256sum --check -
+          git apply --check --exclude=irrovicas/apps/blockade/src/main/AndroidManifest.xml /tmp/blockade-core-v0.6.0.patch
+          git apply --whitespace=error --exclude=irrovicas/apps/blockade/src/main/AndroidManifest.xml /tmp/blockade-core-v0.6.0.patch
+          git apply --check patches/blockade-core-v0.6.0-manifest.patch
+          git apply --whitespace=error patches/blockade-core-v0.6.0-manifest.patch
+          git apply --check patches/blockade-core-v0.6.0-hotfix-01.patch
+          git apply --whitespace=error patches/blockade-core-v0.6.0-hotfix-01.patch
+      - name: Package reconstructed source tree
+        run: |
+          zip -qr irrovicas-core-0.6.0-source.zip irrovicas
+          sha256sum irrovicas-core-0.6.0-source.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: irrovicas-core-0.6.0-source
+          path: irrovicas-core-0.6.0-source.zip
+          if-no-files-found: error
+          retention-days: 30
