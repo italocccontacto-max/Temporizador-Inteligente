@@ -13,10 +13,10 @@ Este repositorio conserva **Temporizador Inteligente** y desarrolla **IRROVICAS*
 ## Estado de IRROVICAS
 
 - **SYSTEM Core 0.2.0:** once apartados personales locales con Room.
-- **BLOCKADE Core 0.6.0:** motor de reglas y coincidencia de destinos; editor AND de condiciones; selector de apps visibles; UsageStats opcional para minutos y aperturas; Accesibilidad opcional y limitada a packageName para avisos de bloqueo visibles con salida inmediata; NotificationListener opcional para reglas explícitas por paquete; Quick Block/Pomodoro persistente; Allowlist de lanzamientos; estadísticas locales diarias y comparativa semanal; clasificación y exclusiones por app; inicio del día configurable; emisión unidireccional de eventos a METRICS con permiso de firma y consentimiento local.
+- **BLOCKADE Core 0.7.0:** motor de reglas y coincidencia de destinos; editor AND de condiciones; selector de apps visibles; UsageStats opcional para minutos y aperturas; Accesibilidad opcional y limitada a packageName para avisos de bloqueo visibles con salida inmediata; NotificationListener opcional para reglas explícitas por paquete; Quick Block/Pomodoro persistente; mosaico de Ajustes rápidos para iniciar la última sesión configurada o detener la activa; Allowlist de lanzamientos; estadísticas locales diarias y comparativa semanal; clasificación y exclusiones por app; inicio del día configurable; emisión unidireccional de eventos a METRICS con permiso de firma y consentimiento local.
 - **METRICS:** recepción local de eventos BLOCKADE opt-in, protegida por permiso Android de firma compartida. METRICS no envía instrucciones de enforcement a BLOCKADE.
 
-Las fuentes de SYSTEM se distribuyen en `irrovicas/system-core-v0.2.0-sources.tar.gz`. BLOCKADE se reconstruye desde el paquete base 0.2.0 y aplica secuencialmente los parches 0.3.0, 0.4.0, 0.5.0 y 0.6.0. El parche 0.6.0 se almacena en ocho fragmentos y se verifica por SHA-256 antes de aplicarlo. GitHub Actions ejecuta pruebas, lint y builds de las tres aplicaciones.
+Las fuentes de SYSTEM se distribuyen en `irrovicas/system-core-v0.2.0-sources.tar.gz`. BLOCKADE se reconstruye desde el paquete base 0.2.0 y aplica secuencialmente los parches 0.3.0, 0.4.0, 0.5.0, 0.6.0 y 0.7.0. El parche 0.6.0 se almacena en ocho fragmentos y se verifica por SHA-256 antes de aplicarlo. GitHub Actions ejecuta pruebas, lint y builds de las tres aplicaciones.
 
 ## Preparar fuentes para Android Studio
 
@@ -46,6 +46,10 @@ git apply --check patches/blockade-core-v0.6.0-manifest.patch
 git apply --whitespace=error patches/blockade-core-v0.6.0-manifest.patch
 git apply --check patches/blockade-core-v0.6.0-hotfix-01.patch
 git apply --whitespace=error patches/blockade-core-v0.6.0-hotfix-01.patch
+echo "c60ff4a9dad73298c0ed69da6108b2bf3ae8d4317f4f697811ab228183237535  patches/blockade-core-v0.7.0-quick-settings.patch.gz.b64" | sha256sum --check -
+base64 --decode patches/blockade-core-v0.7.0-quick-settings.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.7.0-quick-settings.patch
+git apply --check /tmp/blockade-core-v0.7.0-quick-settings.patch
+git apply --whitespace=error /tmp/blockade-core-v0.7.0-quick-settings.patch
 cd irrovicas
 gradle --no-daemon clean test testDebugUnitTest lintDebug assembleDebug
 ```
@@ -54,7 +58,7 @@ Los APK debug se generan en `apps/<app>/build/outputs/apk/debug/`. GitHub Action
 
 ## Funciones que siguen pendientes
 
-El avance 0.6.0 no completa todos los requisitos originales. Permanecen pendientes el proveedor real de bloqueo web/URL, los adaptadores específicos para Reels/Shorts/Stories/Channels/Statuses, un proveedor de contenido adulto, el auto-bloqueo de apps recién instaladas, detección de navegadores no compatibles, proveedores automáticos de ubicación y Wi-Fi, hábitos/enfoque avanzados, tendencias/ahorro de tiempo, Quick Settings Tile y backup/restore. También faltan pruebas instrumentadas en hardware real para servicios y permisos.
+El avance 0.6.0 no completa todos los requisitos originales. Permanecen pendientes el proveedor real de bloqueo web/URL, los adaptadores específicos para Reels/Shorts/Stories/Channels/Statuses, un proveedor de contenido adulto, el auto-bloqueo de apps recién instaladas, detección de navegadores no compatibles, proveedores automáticos de ubicación y Wi-Fi, hábitos/enfoque avanzados, tendencias/ahorro de tiempo, backup/restore. También faltan pruebas instrumentadas en hardware real para servicios y permisos.
 
 **No se implementa un Strict Mode sin salida**, ni se bloquean Ajustes, ni se impide detener, desinstalar o revocar permisos. Una APK ordinaria no puede prometer esas capacidades. Toda restricción de lanzamiento ofrece continuación temporal, pausa o salida al inicio. Android/OEM puede detener servicios, restringir la actividad en segundo plano o desactivar apps de terceros en Modo Seguro.
 
