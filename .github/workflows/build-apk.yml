@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/blockade-device-owner-0.9.0]
     paths:
       - "temporizador-inteligente-v0.1.1-candidato.zip"
       - "patches/temporizador-inteligente-v0.1.2.patch"
@@ -16,6 +16,8 @@ on:
       - "patches/blockade-core-v0.7.0-hotfix-01.patch.gz.b64"
       - "patches/blockade-core-v0.7.1-restore-preset-ui.patch.gz.b64"
       - "patches/blockade-core-v0.8.0-strict-mode.patch.gz.b64"
+      - "patches/blockade-core-v0.9.0-device-owner-u2.patch.gz.b64"
+      - "patches/blockade-core-v0.9.0-device-owner-compat-u3.patch.gz.b64"
       - "irrovicas/**"
       - ".github/workflows/build-apk.yml"
   workflow_dispatch:
@@ -66,7 +68,7 @@ jobs:
           retention-days: 30
 
   irrovicas:
-    name: IRROVICAS Core 0.8.0 — 3 APK
+    name: IRROVICAS Core 0.9.0 — 3 APK
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
@@ -134,6 +136,22 @@ jobs:
           echo "a7374949f4f49ffc897228be9aa40af1f3755b7521081e8d4a86dcb09087920d  /tmp/blockade-core-v0.8.0-strict-mode.patch" | sha256sum --check -
           git apply --check /tmp/blockade-core-v0.8.0-strict-mode.patch
           git apply --whitespace=error /tmp/blockade-core-v0.8.0-strict-mode.patch
+      - name: Reconstruct and apply BLOCKADE Core v0.9.0 Device Owner base patch
+        run: |
+          cat patches/blockade-core-v0.9.0-device-owner-u2.patch.gz.b64 > /tmp/blockade-core-v0.9.0-device-owner-base.patch.gz.b64
+          echo "ea23b6232c5007c3fb49208518f9564edce8fb764484a08e86f71b2650a27220  /tmp/blockade-core-v0.9.0-device-owner-base.patch.gz.b64" | sha256sum --check -
+          base64 --decode /tmp/blockade-core-v0.9.0-device-owner-base.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.9.0-device-owner-base.patch
+          echo "674eb8f322478cdf1f028bea4585033a570280f717e3eb3875860b8f6ae85180  /tmp/blockade-core-v0.9.0-device-owner-base.patch" | sha256sum --check -
+          git apply --check /tmp/blockade-core-v0.9.0-device-owner-base.patch
+          git apply --whitespace=error /tmp/blockade-core-v0.9.0-device-owner-base.patch
+      - name: Add legacy Device Owner component compatibility
+        run: |
+          cat patches/blockade-core-v0.9.0-device-owner-compat-u3.patch.gz.b64 > /tmp/blockade-core-v0.9.0-device-owner-compat.patch.gz.b64
+          echo "0dca6e9a07924e921c5a218ec7ad628b94df3a289c1d6798cae8336ef7d08fb8  /tmp/blockade-core-v0.9.0-device-owner-compat.patch.gz.b64" | sha256sum --check -
+          base64 --decode /tmp/blockade-core-v0.9.0-device-owner-compat.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.9.0-device-owner-compat.patch
+          echo "ed5458f54f53400379f5cb8e2ca4500711a3e3214b17ede559f5dbf842e258b9  /tmp/blockade-core-v0.9.0-device-owner-compat.patch" | sha256sum --check -
+          git apply --check /tmp/blockade-core-v0.9.0-device-owner-compat.patch
+          git apply --whitespace=error /tmp/blockade-core-v0.9.0-device-owner-compat.patch
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -168,18 +186,18 @@ jobs:
           cp irrovicas/apps/metrics/build/outputs/apk/debug/metrics-debug.apk irrovicas-output/IRROVICAS-METRICS-debug.apk
       - uses: actions/upload-artifact@v7
         with:
-          name: irrovicas-core-0.8.0-apks
+          name: irrovicas-core-0.9.0-apks
           path: irrovicas-output/*.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Package reconstructed IRROVICAS source snapshot
         run: |
-          zip -qr irrovicas-core-0.8.0-source.zip irrovicas -x "*/build/*" "*/.gradle/*"
-          sha256sum irrovicas-core-0.8.0-source.zip
+          zip -qr irrovicas-core-0.9.0-source.zip irrovicas -x "*/build/*" "*/.gradle/*"
+          sha256sum irrovicas-core-0.9.0-source.zip
       - uses: actions/upload-artifact@v7
         with:
-          name: irrovicas-core-0.8.0-source
-          path: irrovicas-core-0.8.0-source.zip
+          name: irrovicas-core-0.9.0-source
+          path: irrovicas-core-0.9.0-source.zip
           if-no-files-found: error
           retention-days: 30

@@ -13,10 +13,10 @@ Este repositorio conserva **Temporizador Inteligente** y desarrolla **IRROVICAS*
 ## Estado de IRROVICAS
 
 - **SYSTEM Core 0.2.0:** once apartados personales locales con Room.
-- **BLOCKADE Core 0.8.0:** incluye lo anterior y añade Modo Estricto con estado persistente, PIN con hash PBKDF2, temporizador, cooldown, cargador, seguir horarios y combinaciones; impide editar reglas, pausar restricciones o detener Quick Block durante su vigencia; protección opcional contra desinstalación mediante Administrador de dispositivo clásico; interceptación opcional de Ajustes mediante Accesibilidad; liberación de emergencia a las 24 horas. No equivale a Device Owner ni garantiza control absoluto del sistema.
+- **BLOCKADE Core 0.9.0:** conserva Modo Estricto persistente, PIN con hash PBKDF2, temporizador, cooldown, cargador, seguir horarios y combinaciones. Añade **Device Owner opcional + Lock Task**: detecta el rol real con Android, deja el uso desactivado por defecto y solo permite que BLOCKADE entre en Lock Task durante una sesión explícitamente configurada. Conserva la pantalla de bloqueo y el menú global de encendido; no oculta los mecanismos básicos de recuperación. Mantiene el receptor `.admin.IrrovicasAdminReceiver` de la implementación anterior y el receptor clásico del ecosistema. Finalizar Modo Estricto limpia la allowlist temporal, pero no desasigna Device Owner. No garantiza un bloqueo imposible de interrumpir ni ha sido probado físicamente en el Motorola.
 - **METRICS:** recepción local de eventos BLOCKADE opt-in, protegida por permiso Android de firma compartida. METRICS no envía instrucciones de enforcement a BLOCKADE.
 
-Las fuentes de SYSTEM se distribuyen en `irrovicas/system-core-v0.2.0-sources.tar.gz`. BLOCKADE se reconstruye desde el paquete base 0.2.0 y aplica secuencialmente los parches 0.3.0, 0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.7.1 y 0.8.0. Los parches comprimidos y fragmentados se verifican por SHA-256 antes de aplicarlos. GitHub Actions ejecuta pruebas, lint y builds de las tres aplicaciones.
+Las fuentes de SYSTEM se distribuyen en `irrovicas/system-core-v0.2.0-sources.tar.gz`. BLOCKADE se reconstruye desde el paquete base 0.2.0 y aplica secuencialmente los parches 0.3.0, 0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.7.1, 0.8.0 y 0.9.0 (base Device Owner más compatibilidad del receptor anterior). Los parches comprimidos y fragmentados se verifican por SHA-256 antes de aplicarlos. GitHub Actions ejecuta pruebas, lint y builds de las tres aplicaciones.
 
 ## Preparar fuentes para Android Studio
 
@@ -64,6 +64,18 @@ base64 --decode patches/blockade-core-v0.8.0-strict-mode.patch.gz.b64 | gzip --d
 echo "a7374949f4f49ffc897228be9aa40af1f3755b7521081e8d4a86dcb09087920d  /tmp/blockade-core-v0.8.0-strict-mode.patch" | sha256sum --check -
 git apply --check /tmp/blockade-core-v0.8.0-strict-mode.patch
 git apply --whitespace=error /tmp/blockade-core-v0.8.0-strict-mode.patch
+cat patches/blockade-core-v0.9.0-device-owner-u2.patch.gz.b64 > /tmp/blockade-core-v0.9.0-device-owner-u2.patch.gz.b64
+echo "ea23b6232c5007c3fb49208518f9564edce8fb764484a08e86f71b2650a27220  /tmp/blockade-core-v0.9.0-device-owner-u2.patch.gz.b64" | sha256sum --check -
+base64 --decode /tmp/blockade-core-v0.9.0-device-owner-u2.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.9.0-device-owner-u2.patch
+echo "674eb8f322478cdf1f028bea4585033a570280f717e3eb3875860b8f6ae85180  /tmp/blockade-core-v0.9.0-device-owner-u2.patch" | sha256sum --check -
+git apply --check /tmp/blockade-core-v0.9.0-device-owner-u2.patch
+git apply --whitespace=error /tmp/blockade-core-v0.9.0-device-owner-u2.patch
+cat patches/blockade-core-v0.9.0-device-owner-compat-u3.patch.gz.b64 > /tmp/blockade-core-v0.9.0-device-owner-compat-u3.patch.gz.b64
+echo "0dca6e9a07924e921c5a218ec7ad628b94df3a289c1d6798cae8336ef7d08fb8  /tmp/blockade-core-v0.9.0-device-owner-compat-u3.patch.gz.b64" | sha256sum --check -
+base64 --decode /tmp/blockade-core-v0.9.0-device-owner-compat-u3.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.9.0-device-owner-compat-u3.patch
+echo "ed5458f54f53400379f5cb8e2ca4500711a3e3214b17ede559f5dbf842e258b9  /tmp/blockade-core-v0.9.0-device-owner-compat-u3.patch" | sha256sum --check -
+git apply --check /tmp/blockade-core-v0.9.0-device-owner-compat-u3.patch
+git apply --whitespace=error /tmp/blockade-core-v0.9.0-device-owner-compat-u3.patch
 cd irrovicas
 gradle --no-daemon clean test testDebugUnitTest lintDebug assembleDebug
 ```
@@ -72,9 +84,11 @@ Los APK debug se generan en `apps/<app>/build/outputs/apk/debug/`. GitHub Action
 
 ## Funciones que siguen pendientes
 
-El avance 0.8.0 todavía no completa todos los requisitos originales. Permanecen pendientes el proveedor real de bloqueo web/URL, los adaptadores específicos para Reels/Shorts/Stories/Channels/Statuses, un proveedor de contenido adulto, el auto-bloqueo de apps recién instaladas, detección de navegadores no compatibles, proveedores automáticos de ubicación y Wi-Fi, hábitos/enfoque avanzados, tendencias/ahorro de tiempo, backup/restore y pruebas instrumentadas en hardware real.
+El avance 0.9.0 todavía no completa todos los requisitos originales. Permanecen pendientes el proveedor real de bloqueo web/URL, los adaptadores específicos para Reels/Shorts/Stories/Channels/Statuses, un proveedor de contenido adulto, el auto-bloqueo de apps recién instaladas, detección de navegadores no compatibles, proveedores automáticos de ubicación y Wi-Fi, hábitos/enfoque avanzados, tendencias/ahorro de tiempo, backup/restore y pruebas instrumentadas en hardware real.
 
 **Límites del Modo Estricto:** la protección de desinstalación usa el Administrador de dispositivo clásico y no impide todos los métodos de recuperación del sistema; el bloqueo de Ajustes es una interceptación basada en Accesibilidad y depende del fabricante; aprobación por contacto, Recent Apps y pantalla dividida todavía no están implementados. La salida de emergencia de 24 horas protege frente a bloqueos accidentales. Android/OEM conserva el control final y puede detener servicios, revocar permisos, reiniciar en Modo Seguro o permitir acceso a superficies del sistema.
+
+**Compatibilidad de actualización:** los APK publicados por CI son builds de depuración firmados con la clave debug del runner. Conservar el mismo applicationId y el componente DPC no basta para actualizar una instalación existente: Android exige el mismo certificado de firma (o una prueba válida de rotación). No instales este APK encima de una versión que ya tenga Device Owner sin confirmar antes que la firma coincide. La firma de la versión instalada anteriormente no está incluida en la conversación exportada, así que esa compatibilidad no se puede afirmar todavía.
 
 ## Privacidad y límites de plataforma
 
