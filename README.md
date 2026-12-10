@@ -13,10 +13,10 @@ Este repositorio conserva **Temporizador Inteligente** y desarrolla **IRROVICAS*
 ## Estado de IRROVICAS
 
 - **SYSTEM Core 0.2.0:** once apartados personales locales con Room.
-- **BLOCKADE Core 0.7.0:** motor de reglas y coincidencia de destinos; editor AND de condiciones; selector de apps visibles; UsageStats opcional para minutos y aperturas; Accesibilidad opcional y limitada a packageName para avisos de bloqueo visibles con salida inmediata; NotificationListener opcional para reglas explícitas por paquete; Quick Block/Pomodoro persistente; mosaico de Ajustes rápidos para iniciar la última sesión configurada o detener la activa; Allowlist de lanzamientos; estadísticas locales diarias y comparativa semanal; clasificación y exclusiones por app; inicio del día configurable; emisión unidireccional de eventos a METRICS con permiso de firma y consentimiento local.
+- **BLOCKADE Core 0.7.1:** motor de reglas y coincidencia de destinos; editor AND de condiciones; selector de apps visibles; UsageStats opcional para minutos y aperturas; Accesibilidad opcional y limitada a packageName para avisos de bloqueo visibles con salida inmediata; NotificationListener opcional para reglas explícitas por paquete; Quick Block/Pomodoro persistente; mosaico de Ajustes rápidos para iniciar la última sesión configurada o detener la activa; restauración visual del preset en el editor de Sesión; Allowlist de lanzamientos; estadísticas locales diarias y comparativa semanal; clasificación y exclusiones por app; inicio del día configurable; emisión unidireccional de eventos a METRICS con permiso de firma y consentimiento local.
 - **METRICS:** recepción local de eventos BLOCKADE opt-in, protegida por permiso Android de firma compartida. METRICS no envía instrucciones de enforcement a BLOCKADE.
 
-Las fuentes de SYSTEM se distribuyen en `irrovicas/system-core-v0.2.0-sources.tar.gz`. BLOCKADE se reconstruye desde el paquete base 0.2.0 y aplica secuencialmente los parches 0.3.0, 0.4.0, 0.5.0, 0.6.0 y 0.7.0. El parche 0.6.0 se almacena en ocho fragmentos y se verifica por SHA-256 antes de aplicarlo. GitHub Actions ejecuta pruebas, lint y builds de las tres aplicaciones.
+Las fuentes de SYSTEM se distribuyen en `irrovicas/system-core-v0.2.0-sources.tar.gz`. BLOCKADE se reconstruye desde el paquete base 0.2.0 y aplica secuencialmente los parches 0.3.0, 0.4.0, 0.5.0, 0.6.0, 0.7.0 y 0.7.1. El parche 0.6.0 se almacena en ocho fragmentos y se verifica por SHA-256 antes de aplicarlo. GitHub Actions ejecuta pruebas, lint y builds de las tres aplicaciones.
 
 ## Preparar fuentes para Android Studio
 
@@ -54,6 +54,11 @@ echo "e794e969b901f83c74e5dc8aea0706664931780ac07470c6c2f55c5350a73dce  patches/
 base64 --decode patches/blockade-core-v0.7.0-hotfix-01.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.7.0-hotfix-01.patch
 git apply --check /tmp/blockade-core-v0.7.0-hotfix-01.patch
 git apply --whitespace=error /tmp/blockade-core-v0.7.0-hotfix-01.patch
+echo "1caf587bb04a1566abdd8d0252ae5255f1dd0d0a4e37e80bf89da51dc0fd62c0  patches/blockade-core-v0.7.1-restore-preset-ui.patch.gz.b64" | sha256sum --check -
+base64 --decode patches/blockade-core-v0.7.1-restore-preset-ui.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.7.1-restore-preset-ui.patch
+echo "5c743d575c295721d0cfef483dbb0c2c279df4ab3346518a0321154fcf8cb674  /tmp/blockade-core-v0.7.1-restore-preset-ui.patch" | sha256sum --check -
+git apply --check /tmp/blockade-core-v0.7.1-restore-preset-ui.patch
+git apply --whitespace=error /tmp/blockade-core-v0.7.1-restore-preset-ui.patch
 cd irrovicas
 gradle --no-daemon clean test testDebugUnitTest lintDebug assembleDebug
 ```
