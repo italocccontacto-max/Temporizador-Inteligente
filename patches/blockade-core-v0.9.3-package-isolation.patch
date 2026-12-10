@@ -1,0 +1,28 @@
+diff --git a/apps/blockade/build.gradle.kts b/apps/blockade/build.gradle.kts
+--- a/apps/blockade/build.gradle.kts
++++ b/apps/blockade/build.gradle.kts
+@@ -7,7 +7,7 @@ android {
+     compileSdk { version = release(37) { minorApiLevel = 2 } }
+     defaultConfig {
+-        applicationId = "com.irrovicas.ecosistema.blockade"
++        applicationId = "com.irrovicas.ecosistema.blockade093"
+         minSdk = 35
+         targetSdk = 37
+         versionCode = 13
+diff --git a/apps/blockade/src/main/java/com/irrovicas/blockade/platform/BlockadeDeviceOwner.kt b/apps/blockade/src/main/java/com/irrovicas/blockade/platform/BlockadeDeviceOwner.kt
+--- a/apps/blockade/src/main/java/com/irrovicas/blockade/platform/BlockadeDeviceOwner.kt
++++ b/apps/blockade/src/main/java/com/irrovicas/blockade/platform/BlockadeDeviceOwner.kt
+@@ -11,13 +11,13 @@ object BlockadeDeviceOwner {
+     const val PROVISIONING_COMMAND =
+-        "adb shell dpm set-device-owner --user 0 com.irrovicas.ecosistema.blockade/com.irrovicas.blockade.admin.IrrovicasAdminReceiver"
++        "adb shell dpm set-device-owner --user 0 com.irrovicas.ecosistema.blockade093/com.irrovicas.blockade.admin.IrrovicasAdminReceiver"
+ 
+     const val OWNER_LIST_COMMAND = "adb shell dpm list-owners"
+ 
+     const val REMOVAL_COMMAND =
+-        "adb shell dpm remove-active-admin --user 0 com.irrovicas.ecosistema.blockade/com.irrovicas.blockade.admin.IrrovicasAdminReceiver"
++        "adb shell dpm remove-active-admin --user 0 com.irrovicas.ecosistema.blockade093/com.irrovicas.blockade.admin.IrrovicasAdminReceiver"
+ 
+     const val CLASSIC_ADMIN_REMOVAL_COMMAND =
+-        "adb shell dpm remove-active-admin --user 0 com.irrovicas.ecosistema.blockade/com.irrovicas.blockade.platform.BlockadeDeviceAdminReceiver"
++        "adb shell dpm remove-active-admin --user 0 com.irrovicas.ecosistema.blockade093/com.irrovicas.blockade.platform.BlockadeDeviceAdminReceiver"
