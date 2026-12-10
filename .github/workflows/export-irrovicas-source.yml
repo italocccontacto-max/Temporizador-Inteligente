@@ -9,7 +9,7 @@ on:
       - "patches/blockade-core-v0.7.0-hotfix-01.patch.gz.b64"
       - "patches/blockade-core-v0.7.1-restore-preset-ui.patch.gz.b64"
       - "patches/blockade-core-v0.8.0-strict-mode.patch.gz.b64"
-      - "patches/blockade-core-v0.9.0-device-owner-u0.part-*"
+      - "patches/blockade-core-v0.9.0-device-owner-u1.patch.gz.b64"
   workflow_dispatch:
 
 permissions:
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   export:
-    name: Reconstruct BLOCKADE 0.8.0 source
+    name: Reconstruct BLOCKADE 0.9.0 source
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -85,10 +85,18 @@ jobs:
           echo "a7374949f4f49ffc897228be9aa40af1f3755b7521081e8d4a86dcb09087920d  /tmp/blockade-core-v0.8.0-strict-mode.patch" | sha256sum --check -
           git apply --check /tmp/blockade-core-v0.8.0-strict-mode.patch
           git apply --whitespace=error /tmp/blockade-core-v0.8.0-strict-mode.patch
+      - name: Reconstruct and apply BLOCKADE Core v0.9.0 Device Owner patch
+        run: |
+          cat patches/blockade-core-v0.9.0-device-owner-u1.patch.gz.b64 > /tmp/blockade-core-v0.9.0-device-owner.patch.gz.b64
+          echo "56007617cc5a747ad62e0511602069be12e4f3ce88f75e292f22f4c8da20c789  /tmp/blockade-core-v0.9.0-device-owner.patch.gz.b64" | sha256sum --check -
+          base64 --decode /tmp/blockade-core-v0.9.0-device-owner.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.9.0-device-owner.patch
+          echo "7b97ef28787464b3aae529ef7c8048a2b27cc106bb93daea4751910c44bff7b9  /tmp/blockade-core-v0.9.0-device-owner.patch" | sha256sum --check -
+          git apply --check /tmp/blockade-core-v0.9.0-device-owner.patch
+          git apply --whitespace=error /tmp/blockade-core-v0.9.0-device-owner.patch
       - name: Package reconstructed source tree
         run: |
-          zip -qr irrovicas-core-0.8.0-source.zip irrovicas
-          sha256sum irrovicas-core-0.8.0-source.zip
+          zip -qr irrovicas-core-0.9.0-source.zip irrovicas
+          sha256sum irrovicas-core-0.9.0-source.zip
       - uses: actions/upload-artifact@v7
         with:
           name: irrovicas-core-0.8.0-source
