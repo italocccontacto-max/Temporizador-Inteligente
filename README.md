@@ -82,12 +82,7 @@ base64 --decode /tmp/blockade-core-v0.9.1-device-owner-recovery.patch.gz.b64 | g
 echo "e841e940cf94300d38eb9dd475995f130fa85ac2557112dbc203696548cacd4f  /tmp/blockade-core-v0.9.1-device-owner-recovery.patch" | sha256sum --check -
 git apply --check /tmp/blockade-core-v0.9.1-device-owner-recovery.patch
 git apply --whitespace=error /tmp/blockade-core-v0.9.1-device-owner-recovery.patch
-cat patches/blockade-core-v0.9.2-application-id.patch.gz.b64 > /tmp/blockade-core-v0.9.2-application-id.patch.gz.b64
-echo "f13042c2376b4428b617108f76e1f4e23706f7a457b8b5bf543087e26323f13b  /tmp/blockade-core-v0.9.2-application-id.patch.gz.b64" | sha256sum --check -
-base64 --decode /tmp/blockade-core-v0.9.2-application-id.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.9.2-application-id.patch
-echo "7078a784abc79cde1c3bbedd88307122ec881bd7db5e76ce18a0ac4e7750b180  /tmp/blockade-core-v0.9.2-application-id.patch" | sha256sum --check -
-git apply --check /tmp/blockade-core-v0.9.2-application-id.patch
-git apply --whitespace=error /tmp/blockade-core-v0.9.2-application-id.patch
+python3 scripts/apply-blockade-v0.9.2-application-id.py
 cd irrovicas
 gradle --no-daemon clean test testDebugUnitTest lintDebug assembleDebug
 ```
