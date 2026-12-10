@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/export-irrovicas-source.yml"
+      - "patches/blockade-core-v0.7.0-quick-settings.patch.gz.b64"
   workflow_dispatch:
 
 permissions:
@@ -12,7 +13,7 @@ permissions:
 
 jobs:
   export:
-    name: Reconstruct BLOCKADE 0.6.0 source
+    name: Reconstruct BLOCKADE 0.7.0 source
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -52,13 +53,20 @@ jobs:
           git apply --whitespace=error patches/blockade-core-v0.6.0-manifest.patch
           git apply --check patches/blockade-core-v0.6.0-hotfix-01.patch
           git apply --whitespace=error patches/blockade-core-v0.6.0-hotfix-01.patch
+      - name: Apply BLOCKADE Core v0.7.0 Quick Settings tile patch
+        run: |
+          echo "c60ff4a9dad73298c0ed69da6108b2bf3ae8d4317f4f697811ab228183237535  patches/blockade-core-v0.7.0-quick-settings.patch.gz.b64" | sha256sum --check -
+          base64 --decode patches/blockade-core-v0.7.0-quick-settings.patch.gz.b64 | gzip --decompress > /tmp/blockade-core-v0.7.0-quick-settings.patch
+          echo "013cab110b146c637d12e3548fa816b0035c434a53f5773f018539666051e5e0  /tmp/blockade-core-v0.7.0-quick-settings.patch" | sha256sum --check -
+          git apply --check /tmp/blockade-core-v0.7.0-quick-settings.patch
+          git apply --whitespace=error /tmp/blockade-core-v0.7.0-quick-settings.patch
       - name: Package reconstructed source tree
         run: |
-          zip -qr irrovicas-core-0.6.0-source.zip irrovicas
+          zip -qr irrovicas-core-0.7.0-source.zip irrovicas
           sha256sum irrovicas-core-0.6.0-source.zip
       - uses: actions/upload-artifact@v7
         with:
-          name: irrovicas-core-0.6.0-source
+          name: irrovicas-core-0.7.0-source
           path: irrovicas-core-0.6.0-source.zip
           if-no-files-found: error
           retention-days: 30
