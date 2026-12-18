@@ -1,10 +1,10 @@
-name: Build NoTikTok Installer Block 2.3.0
+name: Build NoTikTok Installer Block 2.3.1-diagnostic
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - build/notiktok-v2.3.0
+      - build/notiktok-v2.3.1-diagnostic
     paths:
       - 'notiktok-build/**'
       - '.github/workflows/notiktok-build.yml'
@@ -59,7 +59,7 @@ jobs:
       - name: Upload APK artifact and verification report
         uses: actions/upload-artifact@v4
         with:
-          name: NoTikTok-InstallerBlock-v2.3.0-debug
+          name: NoTikTok-InstallerBlock-v2.3.1-diagnostic-debug
           path: |
             notiktok-build/app/build/outputs/apk/debug/app-debug.apk
             notiktok-build/verification/build-report.txt
