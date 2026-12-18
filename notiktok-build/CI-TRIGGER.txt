@@ -1,0 +1,1 @@
+Trigger GitHub Actions build after the workflow was added to the default branch.
