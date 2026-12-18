@@ -32,7 +32,7 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage;
  */
 public final class NoTikTokInstallerHook implements IXposedHookLoadPackage {
     private static final String TAG = "NoTikTokGuard";
-    private static final String VERSION = "2.3.0";
+    private static final String VERSION = "2.3.1-diagnostic";
     private static final String SELF_PACKAGE = "com.guard.noblocks";
     private static final String LEGACY_SELF_PACKAGE = "com.notiktok.guard";
 
@@ -62,9 +62,37 @@ public final class NoTikTokInstallerHook implements IXposedHookLoadPackage {
             "9041803e91bcb814b4b4399fb5c85a91640b755e5e8ba76813814bf4cf2ab5ba"
     };
 
+    private static void diagnostic(String message) {
+        Log.i(TAG, message);
+        try {
+            XposedBridge.log(TAG + ": " + message);
+        } catch (Throwable ignored) {
+            // Android logcat remains the second diagnostic channel.
+        }
+    }
+
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
-        if (!"android".equals(lpparam.packageName)) return;
+        String callbackPackage = String.valueOf(lpparam.packageName);
+        String callbackProcess = String.valueOf(lpparam.processName);
+        int callbackUid = android.os.Process.myUid();
+
+        diagnostic("CALLBACK_ENTER version=" + VERSION
+                + " packageName=" + callbackPackage
+                + " processName=" + callbackProcess
+                + " uid=" + callbackUid);
+
+        if (!"android".equals(lpparam.packageName)) {
+            diagnostic("CALLBACK_SKIP expectedPackage=android"
+                    + " actualPackage=" + callbackPackage
+                    + " processName=" + callbackProcess
+                    + " uid=" + callbackUid);
+            return;
+        }
+
+        diagnostic("CALLBACK_ACCEPT packageName=" + callbackPackage
+                + " processName=" + callbackProcess
+                + " uid=" + callbackUid);
 
         int createSessionCount = 0;
         int parseApkCount = 0;
