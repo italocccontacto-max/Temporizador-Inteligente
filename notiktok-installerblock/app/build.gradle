@@ -7,7 +7,7 @@ android {
     defaultConfig {
         applicationId "com.notiktok.guard"
         minSdk 23
-        targetSdk 28
+        targetSdk 35
         versionCode 201
         versionName "2.1.0"
     }
