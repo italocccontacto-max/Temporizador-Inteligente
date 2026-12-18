@@ -1,0 +1,27 @@
+plugins {
+    id "com.android.application"
+}
+android {
+    namespace "com.notiktok.guard"
+    compileSdk 35
+    defaultConfig {
+        applicationId "com.notiktok.guard"
+        minSdk 23
+        targetSdk 28
+        versionCode 201
+        versionName "2.1.0"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildTypes {
+        debug {
+            debuggable false
+            minifyEnabled false
+        }
+    }
+}
+dependencies {
+    compileOnly "de.robv.android.xposed:api:82"
+}
