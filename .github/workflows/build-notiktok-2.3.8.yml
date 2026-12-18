@@ -3,7 +3,7 @@ name: NoTikTok Installer Block 2.3.8 — real Android build
 on:
   push:
     branches:
-      - ci/notiktok-installerblock-2.3.8-build
+      - ci/notiktok-installerblock-2.3.8-run
     paths:
       - "notiktok-source-parts/**"
       - ".github/workflows/build-notiktok-2.3.8.yml"
