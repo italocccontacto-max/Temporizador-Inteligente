@@ -43,16 +43,25 @@ jobs:
         working-directory: notiktok-build
         run: gradle --no-daemon --stacktrace :app:assembleDebug
 
-      - name: Verify APK output
+      - name: Verify APK output and record package/signature
         run: |
-          test -s notiktok-build/app/build/outputs/apk/debug/app-debug.apk
-          file notiktok-build/app/build/outputs/apk/debug/app-debug.apk
-          sha256sum notiktok-build/app/build/outputs/apk/debug/app-debug.apk
+          set -euo pipefail
+          APK=notiktok-build/app/build/outputs/apk/debug/app-debug.apk
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          test -s "$APK"
+          mkdir -p notiktok-build/verification
+          file "$APK" | tee notiktok-build/verification/build-report.txt
+          "$BT/apksigner" verify --verbose --print-certs "$APK" | tee -a notiktok-build/verification/build-report.txt
+          "$BT/aapt" dump badging "$APK" | tee -a notiktok-build/verification/build-report.txt
+          "$BT/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -E 'xposedmodule|xposeddescription|xposedminversion|com.guard.noblocks' | tee -a notiktok-build/verification/build-report.txt
+          sha256sum "$APK" | tee -a notiktok-build/verification/build-report.txt
 
-      - name: Upload APK artifact
+      - name: Upload APK artifact and verification report
         uses: actions/upload-artifact@v4
         with:
           name: NoTikTok-InstallerBlock-v2.3.0-debug
-          path: notiktok-build/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            notiktok-build/app/build/outputs/apk/debug/app-debug.apk
+            notiktok-build/verification/build-report.txt
           if-no-files-found: error
           retention-days: 30
