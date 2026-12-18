@@ -66,3 +66,6 @@ layout and the interceptor is incomplete. Installing the APK alone does not acti
 
 This build uses the classic Xposed API 82 entry point for compatibility with LSPosed ET
 forks supporting `assets/xposed_init`. It does not include or replace LSPosed itself.
+
+
+CI build workflow is enabled for this feature branch.
