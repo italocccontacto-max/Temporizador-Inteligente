@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application
+        android:allowBackup="false"
+        android:label="NoTikTok Installer Block"
+        android:supportsRtl="true">
+        <meta-data android:name="xposedmodule" android:value="true" />
+        <meta-data android:name="xposeddescription" android:value="Blocks TikTok APK install sessions in Android Package Manager." />
+        <meta-data android:name="xposedminversion" android:value="82" />
+    </application>
+</manifest>
