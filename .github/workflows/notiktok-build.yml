@@ -1,0 +1,65 @@
+name: Build NoTikTok Installer Block 2.3.0
+
+on:
+  push:
+    branches:
+      - build/notiktok-v2.3.0
+    paths:
+      - 'notiktok-build/**'
+      - '.github/workflows/notiktok-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Run source checks
+        run: |
+          test -s notiktok-build/app/src/main/java/com/notiktok/guard/NoTikTokInstallerHook.java
+          test -s notiktok-build/app/src/main/assets/xposed_init
+          grep -q 'versionName .2.3.0.' notiktok-build/app/build.gradle
+          grep -q 'createSession' notiktok-build/app/src/main/java/com/notiktok/guard/NoTikTokInstallerHook.java
+          grep -q 'parseApk' notiktok-build/app/src/main/java/com/notiktok/guard/NoTikTokInstallerHook.java
+
+      - name: Build debug APK
+        working-directory: notiktok-build
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Verify APK output
+        run: |
+          test -s notiktok-build/app/build/outputs/apk/debug/app-debug.apk
+          file notiktok-build/app/build/outputs/apk/debug/app-debug.apk
+          sha256sum notiktok-build/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NoTikTok-InstallerBlock-v2.3.0-debug
+          path: notiktok-build/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
