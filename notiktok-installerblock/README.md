@@ -69,3 +69,5 @@ forks supporting `assets/xposed_init`. It does not include or replace LSPosed it
 
 
 CI build workflow is enabled for this feature branch.
+
+The CI job installs only platform-tools through setup-android and installs API 35 packages explicitly.
