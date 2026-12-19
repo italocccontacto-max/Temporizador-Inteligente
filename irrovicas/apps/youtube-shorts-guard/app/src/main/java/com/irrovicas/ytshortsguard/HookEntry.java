@@ -4,8 +4,13 @@ import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.os.Handler;
+import android.os.Looper;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.robv.android.xposed.IXposedHookLoadPackage;
@@ -14,102 +19,175 @@ import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 /**
- * Route-level Shorts blocker for the analyzed YouTube build 21.50.522.
+ * YouTube Shorts Guard 0.3.0.
  *
- * Decompiled evidence from the installed base.apk:
- * - lps.q() returns 6 when YouTube chooses the Shorts-first startup handler;
- *   3 is the normal/default startup handler.
- * - lps.k(Intent, boolean) returns 6 for action open.shorts and 7 for a
- *   /shorts/ data path.
- * - lps.l(Intent) returns 8 when navigation_endpoint contains boea (ReelWatch).
- * - lps.n(Intent, boolean, int) combines direct intent classification and
- *   Shorts eligibility.
- * - lps.s(bxv, ktm) can classify a pane endpoint as ReelWatch (8).
- * - pyy.b(int, agoi, bxix, bxix, boolean) is the final handler dispatcher.
- * - pyy's handler map confirms ID 6 -> pzx (Shorts startup) and ID 3 -> pza
- *   (default route).
+ * Important lifecycle fix:
+ * The 0.2.0 logs showed LOAD_ERROR before APP_ATTACHED. That build attempted
+ * to resolve YouTube's app classes too early. This version installs all
+ * YouTube hooks only after Application.attach(Context) has completed, using
+ * the actual Application/context classloaders as well as the LSPosed loader.
  *
- * The module redirects only route IDs 6, 7 and 8 to ID 3 at the classifier and
- * final-dispatch layers. It does not block video playback URLs or shared media
- * hosts, and it does not hook the ReelWatch player itself.
+ * The uploaded reverse-engineering output identifies lps in base.apk and
+ * documents:
+ *   lps.q() -> startup handler 6 for Shorts, 3 for default
+ *   lps.k(Intent, boolean) -> 6 for open.shorts, 7 for /shorts/
+ *   lps.l(Intent) -> 8 for ReelWatch endpoint
+ *   lps.n(Intent, boolean, int) -> combined launch classifier
+ *   lps.s(bxv, ktm) -> pane/ReelWatch classification
+ *   pyy.b(int, agoi, bxix, bxix, boolean) -> final handler dispatch
+ *   handler 6 -> pzx (Shorts), handler 3 -> pza (default)
  *
- * Enable/disable using the module switch in LSPosed Manager.
+ * Only YouTube 21.50.522 / 1561322576 is modified.
  */
 public final class HookEntry implements IXposedHookLoadPackage {
-    private static final String TAG = "ShortsGuard/0.2.0";
+    private static final String TAG = "ShortsGuard/0.3.0";
     private static final String TARGET_PACKAGE = "com.google.android.youtube";
     private static final String TARGET_VERSION = "21.50.522";
     private static final long TARGET_VERSION_CODE = 1561322576L;
     private static final int DEFAULT_ROUTE = 3;
 
+    private static final AtomicBoolean ATTACH_HOOK_INSTALLED = new AtomicBoolean(false);
+    private static final AtomicBoolean ROUTE_HOOKS_INSTALLING = new AtomicBoolean(false);
     private static volatile Context appContext;
-    private static volatile Boolean supportedBuild;
-    private static final AtomicBoolean versionLogWritten = new AtomicBoolean(false);
-    private static final AtomicBoolean appAttachHookWritten = new AtomicBoolean(false);
-    private static final AtomicBoolean missingContextLogWritten = new AtomicBoolean(false);
+    private static volatile boolean supportedBuild;
+
+    private XC_LoadPackage.LoadPackageParam loadPackageParam;
 
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
         if (!TARGET_PACKAGE.equals(lpparam.packageName)) return;
+        loadPackageParam = lpparam;
 
-        hookApplicationAttach();
-
-        try {
-            ClassLoader loader = lpparam.classLoader;
-            Class<?> lps = Class.forName("defpackage.lps", false, loader);
-            Class<?> pyy = Class.forName("defpackage.pyy", false, loader);
-
-            int installed = 0;
-            installed += hookAfterInt(lps, "q", new Class<?>[0], new int[]{6});
-            installed += hookAfterInt(lps, "k",
-                    new Class<?>[]{Intent.class, boolean.class}, new int[]{6, 7});
-            installed += hookAfterInt(lps, "l",
-                    new Class<?>[]{Intent.class}, new int[]{8});
-            installed += hookAfterInt(lps, "n",
-                    new Class<?>[]{Intent.class, boolean.class, int.class}, new int[]{6, 7, 8});
-
-            Class<?> bxv = Class.forName("defpackage.bxv", false, loader);
-            Class<?> ktm = Class.forName("defpackage.ktm", false, loader);
-            installed += hookAfterInt(lps, "s", new Class<?>[]{bxv, ktm}, new int[]{8});
-
-            installed += hookDispatcher(pyy);
-
-            log("LOAD_OK: lps/pyy resolved with " + loader);
-            log("HOOKS_INSTALLED=" + installed
-                    + " (q, k, l, n, s and pyy.b dispatcher).");
-            if (installed == 0) {
-                log("FATAL: no target methods matched in this YouTube process.");
-            }
-        } catch (Throwable error) {
-            log("LOAD_ERROR: could not resolve route classes: " + error);
-        }
+        log("LOAD_PACKAGE: received; class resolution deferred until Application.attach().");
+        installApplicationAttachHook(lpparam);
     }
 
-    private static void hookApplicationAttach() {
-        if (!appAttachHookWritten.compareAndSet(false, true)) return;
+    private void installApplicationAttachHook(XC_LoadPackage.LoadPackageParam lpparam) {
+        if (!ATTACH_HOOK_INSTALLED.compareAndSet(false, true)) return;
+
         try {
             Method attach = Application.class.getDeclaredMethod("attach", Context.class);
             attach.setAccessible(true);
+
             XposedBridge.hookMethod(attach, new XC_MethodHook(XC_MethodHook.PRIORITY_HIGHEST) {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     try {
-                        Context context = (Context) param.thisObject;
-                        if (context != null && TARGET_PACKAGE.equals(context.getPackageName())) {
-                            appContext = context;
-                            supportedBuild = null;
-                            log("APP_ATTACHED: " + describeBuild(context));
-                            isSupportedBuild();
+                        Application application = (Application) param.thisObject;
+                        Context context = (Context) param.args[0];
+                        if (application == null || context == null
+                                || !TARGET_PACKAGE.equals(context.getPackageName())) {
+                            return;
                         }
+
+                        appContext = application;
+                        supportedBuild = verifyTargetBuild(context);
+                        log("APP_ATTACHED: " + buildDescription(context));
+                        if (!supportedBuild) {
+                            log("VERSION_MISMATCH: hooks will not be installed.");
+                            return;
+                        }
+
+                        log("VERSION_OK: " + buildDescription(context));
+                        // Do not resolve obfuscated YouTube classes from handleLoadPackage.
+                        // Wait until Application.attach has returned and the app loader is live.
+                        new Handler(Looper.getMainLooper()).postDelayed(
+                                () -> installRouteHooks(application, context, lpparam),
+                                900L
+                        );
                     } catch (Throwable error) {
                         log("APP_ATTACH_ERROR: " + error);
                     }
                 }
             });
+
             log("APP_ATTACH_HOOK_INSTALLED");
         } catch (Throwable error) {
             log("APP_ATTACH_HOOK_ERROR: " + error);
         }
+    }
+
+    private static void installRouteHooks(
+            Application application,
+            Context context,
+            XC_LoadPackage.LoadPackageParam lpparam) {
+        if (!ROUTE_HOOKS_INSTALLING.compareAndSet(false, true)) return;
+
+        log("ROUTE_HOOK_INSTALL_START: after Application.attach; appLoader="
+                + describeLoader(application.getClassLoader())
+                + "; contextLoader=" + describeLoader(context.getClassLoader())
+                + "; lsposedLoader=" + describeLoader(lpparam.classLoader));
+
+        Class<?> lpsClass = resolveClass(
+                "defpackage.lps",
+                application.getClassLoader(),
+                context.getClassLoader(),
+                lpparam.classLoader,
+                Thread.currentThread().getContextClassLoader()
+        );
+
+        if (lpsClass == null) {
+            log("FATAL_CLASS_MISSING: defpackage.lps was not visible from any post-attach loader.");
+            ROUTE_HOOKS_INSTALLING.set(false);
+            return;
+        }
+
+        ClassLoader targetLoader = lpsClass.getClassLoader();
+        log("CLASS_RESOLVED: defpackage.lps via " + describeLoader(targetLoader));
+
+        int hooks = 0;
+        hooks += hookAfterInt(lpsClass, "q", new Class<?>[0], new int[]{6});
+        hooks += hookAfterInt(lpsClass, "k",
+                new Class<?>[]{Intent.class, boolean.class}, new int[]{6, 7});
+        hooks += hookAfterInt(lpsClass, "l",
+                new Class<?>[]{Intent.class}, new int[]{8});
+        hooks += hookAfterInt(lpsClass, "n",
+                new Class<?>[]{Intent.class, boolean.class, int.class}, new int[]{6, 7, 8});
+
+        try {
+            Class<?> bxv = Class.forName("defpackage.bxv", false, targetLoader);
+            Class<?> ktm = Class.forName("defpackage.ktm", false, targetLoader);
+            hooks += hookAfterInt(lpsClass, "s", new Class<?>[]{bxv, ktm}, new int[]{8});
+        } catch (Throwable error) {
+            log("OPTIONAL_CLASS_MISSING: bxv/ktm for lps.s: " + error);
+        }
+
+        // Final dispatch fallback. Its absence does not cancel the lps classifier hooks.
+        Class<?> pyyClass = resolveClass("defpackage.pyy",
+                application.getClassLoader(), context.getClassLoader(),
+                lpparam.classLoader, targetLoader);
+        int dispatchHooks = pyyClass == null ? 0 : hookDispatcher(pyyClass);
+
+        log("HOOK_STATUS: lpsHooks=" + hooks + " dispatcherHooks=" + dispatchHooks);
+        if (hooks == 0 && dispatchHooks == 0) {
+            log("FATAL: no Shorts interception methods were installed.");
+        } else {
+            log("INSTALL_COMPLETE: Shorts route interception active for this process.");
+        }
+    }
+
+    private static Class<?> resolveClass(String name, ClassLoader... loaders) {
+        List<ClassLoader> tried = new ArrayList<>();
+        for (ClassLoader loader : loaders) {
+            if (loader == null || containsIdentity(tried, loader)) continue;
+            tried.add(loader);
+            try {
+                Class<?> result = Class.forName(name, false, loader);
+                log("RESOLVE_OK: " + name + " loader=" + describeLoader(loader));
+                return result;
+            } catch (Throwable error) {
+                log("RESOLVE_MISS: " + name + " loader=" + describeLoader(loader)
+                        + " error=" + error.getClass().getSimpleName());
+            }
+        }
+        return null;
+    }
+
+    private static boolean containsIdentity(List<ClassLoader> values, ClassLoader target) {
+        for (ClassLoader value : values) {
+            if (value == target) return true;
+        }
+        return false;
     }
 
     private static int hookAfterInt(
@@ -118,6 +196,7 @@ public final class HookEntry implements IXposedHookLoadPackage {
             Class<?>[] expectedParameters,
             int[] blockedIds) {
         int count = 0;
+
         for (Method method : targetClass.getDeclaredMethods()) {
             if (!method.getName().equals(methodName)
                     || method.getReturnType() != int.class
@@ -130,34 +209,34 @@ public final class HookEntry implements IXposedHookLoadPackage {
                 XposedBridge.hookMethod(method, new XC_MethodHook(XC_MethodHook.PRIORITY_HIGHEST) {
                     @Override
                     protected void afterHookedMethod(MethodHookParam param) {
-                        if (!isSupportedBuild()) return;
+                        if (!supportedBuild) return;
                         Object value = param.getResult();
                         if (!(value instanceof Integer)) return;
 
                         int original = (Integer) value;
                         if (contains(blockedIds, original)) {
                             param.setResult(DEFAULT_ROUTE);
-                            log("BLOCKED: " + methodName + " returned " + original
-                                    + "; redirected to default route " + DEFAULT_ROUTE + ".");
+                            log("BLOCKED_ROUTE: lps." + methodName + " " + original
+                                    + " -> " + DEFAULT_ROUTE);
                         }
                     }
                 });
                 count++;
-                log("HOOKED: " + targetClass.getName() + "." + methodName);
+                log("HOOKED: lps." + methodName + parameterList(expectedParameters));
             } catch (Throwable error) {
-                log("HOOK_ERROR: " + targetClass.getName() + "." + methodName + ": " + error);
+                log("HOOK_ERROR: lps." + methodName + ": " + error);
             }
         }
 
         if (count == 0) {
-            log("NOT_FOUND: " + targetClass.getName() + "." + methodName
-                    + parameterList(expectedParameters));
+            log("METHOD_NOT_FOUND: lps." + methodName + parameterList(expectedParameters));
         }
         return count;
     }
 
     private static int hookDispatcher(Class<?> pyyClass) {
         int count = 0;
+
         for (Method method : pyyClass.getDeclaredMethods()) {
             Class<?>[] p = method.getParameterTypes();
             if (!method.getName().equals("b")
@@ -176,12 +255,11 @@ public final class HookEntry implements IXposedHookLoadPackage {
                 XposedBridge.hookMethod(method, new XC_MethodHook(XC_MethodHook.PRIORITY_HIGHEST) {
                     @Override
                     protected void beforeHookedMethod(MethodHookParam param) {
-                        if (!isSupportedBuild()) return;
+                        if (!supportedBuild) return;
                         int original = (Integer) param.args[0];
-                        if (isBlockedRoute(original)) {
+                        if (original == 6 || original == 7 || original == 8) {
                             param.args[0] = DEFAULT_ROUTE;
-                            log("BLOCKED_DISPATCH: pyy.b received " + original
-                                    + "; selected default handler ID " + DEFAULT_ROUTE + ".");
+                            log("BLOCKED_DISPATCH: pyy.b " + original + " -> " + DEFAULT_ROUTE);
                         }
                     }
                 });
@@ -192,8 +270,28 @@ public final class HookEntry implements IXposedHookLoadPackage {
             }
         }
 
-        if (count == 0) log("NOT_FOUND: pyy.b dispatcher signature");
+        if (count == 0) log("DISPATCH_METHOD_NOT_FOUND: pyy.b");
         return count;
+    }
+
+    private static boolean verifyTargetBuild(Context context) {
+        try {
+            PackageInfo info = context.getPackageManager().getPackageInfo(TARGET_PACKAGE, 0);
+            return TARGET_VERSION.equals(info.versionName)
+                    && info.getLongVersionCode() == TARGET_VERSION_CODE;
+        } catch (Throwable error) {
+            log("VERSION_CHECK_ERROR: " + error);
+            return false;
+        }
+    }
+
+    private static String buildDescription(Context context) {
+        try {
+            PackageInfo info = context.getPackageManager().getPackageInfo(TARGET_PACKAGE, 0);
+            return info.versionName + " / " + info.getLongVersionCode();
+        } catch (Throwable error) {
+            return "unknown (" + error + ")";
+        }
     }
 
     private static boolean sameParameters(Class<?>[] actual, Class<?>[] expected) {
@@ -211,65 +309,6 @@ public final class HookEntry implements IXposedHookLoadPackage {
         return false;
     }
 
-    private static boolean isBlockedRoute(int routeId) {
-        return routeId == 6 || routeId == 7 || routeId == 8;
-    }
-
-    private static boolean isSupportedBuild() {
-        Boolean cached = supportedBuild;
-        if (cached != null) return cached;
-
-        Context context = appContext;
-        if (context == null) {
-            context = currentApplication();
-            if (context != null && TARGET_PACKAGE.equals(context.getPackageName())) {
-                appContext = context;
-            }
-        }
-
-        if (context == null) {
-            if (missingContextLogWritten.compareAndSet(false, true)) {
-                log("VERSION_PENDING: Application context is not available yet.");
-            }
-            return false;
-        }
-
-        try {
-            PackageInfo info = context.getPackageManager().getPackageInfo(TARGET_PACKAGE, 0);
-            boolean matches = TARGET_VERSION.equals(info.versionName)
-                    && info.getLongVersionCode() == TARGET_VERSION_CODE;
-            supportedBuild = matches;
-            if (versionLogWritten.compareAndSet(false, true)) {
-                log((matches ? "VERSION_OK: " : "VERSION_MISMATCH: ")
-                        + info.versionName + " / " + info.getLongVersionCode());
-            }
-            return matches;
-        } catch (Throwable error) {
-            log("VERSION_CHECK_ERROR: " + error);
-            return false;
-        }
-    }
-
-    private static String describeBuild(Context context) {
-        try {
-            PackageInfo info = context.getPackageManager().getPackageInfo(TARGET_PACKAGE, 0);
-            return info.versionName + " / " + info.getLongVersionCode();
-        } catch (Throwable error) {
-            return "unknown (" + error + ")";
-        }
-    }
-
-    private static Context currentApplication() {
-        try {
-            Class<?> activityThread = Class.forName("android.app.ActivityThread");
-            Method currentApplication = activityThread.getDeclaredMethod("currentApplication");
-            Object app = currentApplication.invoke(null);
-            return app instanceof Context ? (Context) app : null;
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
     private static String parameterList(Class<?>[] parameters) {
         StringBuilder result = new StringBuilder("(");
         for (int i = 0; i < parameters.length; i++) {
@@ -277,6 +316,12 @@ public final class HookEntry implements IXposedHookLoadPackage {
             result.append(parameters[i].getName());
         }
         return result.append(")").toString();
+    }
+
+    private static String describeLoader(ClassLoader loader) {
+        if (loader == null) return "null";
+        return loader.getClass().getName() + "@"
+                + Integer.toHexString(System.identityHashCode(loader));
     }
 
     private static void log(String message) {
