@@ -196,11 +196,12 @@ public final class HookEntry implements IXposedHookLoadPackage {
             return 0;
         }
 
-        log("SHORTS_SELECTOR_CLASS_RESOLVED: " + selectorClass.getName()
-                + " via " + describeLoader(selectorClass.getClassLoader()));
+        final Class<?> resolvedSelectorClass = selectorClass;
+        log("SHORTS_SELECTOR_CLASS_RESOLVED: " + resolvedSelectorClass.getName()
+                + " via " + describeLoader(resolvedSelectorClass.getClassLoader()));
         int count = 0;
 
-        for (Method method : selectorClass.getDeclaredMethods()) {
+        for (Method method : resolvedSelectorClass.getDeclaredMethods()) {
             Class<?>[] p = method.getParameterTypes();
             final int eventIndex;
             final boolean signatureMatches;
@@ -249,13 +250,13 @@ public final class HookEntry implements IXposedHookLoadPackage {
                         if ("SHORTS_TARGETED".equals(eventName)
                                 || "RESUME_TO_SHORTS".equals(eventName)) {
                             param.setResult(null);
-                            log("BLOCKED_SHORTS_SELECTION: " + selectorClass.getName()
+                            log("BLOCKED_SHORTS_SELECTION: " + resolvedSelectorClass.getName()
                                     + "." + method.getName() + " event=" + eventName);
                         }
                     }
                 });
                 count++;
-                log("SHORTS_SELECTION_HOOKED: " + selectorClass.getName()
+                log("SHORTS_SELECTION_HOOKED: " + resolvedSelectorClass.getName()
                         + "." + method.getName() + parameterList(p));
             } catch (Throwable error) {
                 log("SHORTS_SELECTION_HOOK_ERROR: " + method.getName() + ": " + error);
@@ -274,8 +275,9 @@ public final class HookEntry implements IXposedHookLoadPackage {
             return 0;
         }
 
+        final Class<?> resolvedRouteClass = routeClass;
         int count = 0;
-        for (Method method : routeClass.getDeclaredMethods()) {
+        for (Method method : resolvedRouteClass.getDeclaredMethods()) {
             Class<?>[] p = method.getParameterTypes();
             if (!method.getName().equals("g")
                     || method.getReturnType() != void.class
@@ -298,13 +300,13 @@ public final class HookEntry implements IXposedHookLoadPackage {
                         if ("SHORTS_TARGETED".equals(eventName)
                                 || "RESUME_TO_SHORTS".equals(eventName)) {
                             param.setResult(null);
-                            log("BLOCKED_SHORTS_ROUTE_EVENT: " + routeClass.getName()
+                            log("BLOCKED_SHORTS_ROUTE_EVENT: " + resolvedRouteClass.getName()
                                     + ".g event=" + eventName);
                         }
                     }
                 });
                 count++;
-                log("SHORTS_ROUTE_EVENT_HOOKED: " + routeClass.getName()
+                log("SHORTS_ROUTE_EVENT_HOOKED: " + resolvedRouteClass.getName()
                         + ".g" + parameterList(p));
             } catch (Throwable error) {
                 log("SHORTS_ROUTE_EVENT_HOOK_ERROR: " + error);
