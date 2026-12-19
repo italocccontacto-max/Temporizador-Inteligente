@@ -247,6 +247,8 @@ public final class HookEntry implements IXposedHookLoadPackage {
                         }
 
                         String eventName = ((Enum<?>) event).name();
+                        log("SHORTS_SELECTION_EVENT_SEEN: " + resolvedSelectorClass.getName()
+                                + "." + method.getName() + " event=" + eventName);
                         if ("SHORTS_TARGETED".equals(eventName)
                                 || "RESUME_TO_SHORTS".equals(eventName)) {
                             param.setResult(null);
@@ -297,6 +299,8 @@ public final class HookEntry implements IXposedHookLoadPackage {
                         if (!(event instanceof Enum<?>)) return;
 
                         String eventName = ((Enum<?>) event).name();
+                        log("SHORTS_ROUTE_EVENT_SEEN: " + resolvedRouteClass.getName()
+                                + ".g event=" + eventName);
                         if ("SHORTS_TARGETED".equals(eventName)
                                 || "RESUME_TO_SHORTS".equals(eventName)) {
                             param.setResult(null);
