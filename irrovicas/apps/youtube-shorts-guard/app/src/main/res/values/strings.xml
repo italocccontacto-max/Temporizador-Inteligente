@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">YouTube Shorts Guard</string>
+    <string name="app_description">Bloqueo selectivo de la navegación Reel Watch de YouTube mediante LSPosed</string>
+</resources>
