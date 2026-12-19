@@ -40,7 +40,7 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage;
  * Only YouTube 21.50.522 / 1561322576 is modified.
  */
 public final class HookEntry implements IXposedHookLoadPackage {
-    private static final String TAG = "ShortsGuard/0.3.0";
+    private static final String TAG = "ShortsGuard/0.4.0";
     private static final String TARGET_PACKAGE = "com.google.android.youtube";
     private static final String TARGET_VERSION = "21.50.522";
     private static final long TARGET_VERSION_CODE = 1561322576L;
@@ -158,12 +158,167 @@ public final class HookEntry implements IXposedHookLoadPackage {
                 lpparam.classLoader, targetLoader);
         int dispatchHooks = pyyClass == null ? 0 : hookDispatcher(pyyClass);
 
-        log("HOOK_STATUS: lpsHooks=" + hooks + " dispatcherHooks=" + dispatchHooks);
-        if (hooks == 0 && dispatchHooks == 0) {
+        // The APK's navigation-selection callback constructs FEshorts for
+        // SHORTS_TARGETED / RESUME_TO_SHORTS before forwarding to njc.g().
+        // Intercept at that earlier boundary, before YouTube processes the route.
+        int selectionHooks = hookShortsTabSelection(
+                application.getClassLoader(),
+                context.getClassLoader(),
+                lpparam.classLoader,
+                targetLoader
+        );
+        int routeEventHooks = selectionHooks == 0
+                ? hookShortsRouteEvent(
+                        application.getClassLoader(),
+                        context.getClassLoader(),
+                        lpparam.classLoader,
+                        targetLoader
+                )
+                : 0;
+
+        log("HOOK_STATUS: lpsHooks=" + hooks
+                + " dispatcherHooks=" + dispatchHooks
+                + " shortsSelectionHooks=" + selectionHooks
+                + " shortsRouteEventHooks=" + routeEventHooks);
+        if (hooks == 0 && dispatchHooks == 0
+                && selectionHooks == 0 && routeEventHooks == 0) {
             log("FATAL: no Shorts interception methods were installed.");
         } else {
             log("INSTALL_COMPLETE: Shorts route interception active for this process.");
         }
+    }
+
+    private static int hookShortsTabSelection(ClassLoader... loaders) {
+        Class<?> selectorClass = resolveClass("defpackage.slc", loaders);
+        if (selectorClass == null) selectorClass = resolveClass("slc", loaders);
+        if (selectorClass == null) {
+            log("SHORTS_SELECTOR_CLASS_MISSING: tried defpackage.slc and slc.");
+            return 0;
+        }
+
+        log("SHORTS_SELECTOR_CLASS_RESOLVED: " + selectorClass.getName()
+                + " via " + describeLoader(selectorClass.getClassLoader()));
+        int count = 0;
+
+        for (Method method : selectorClass.getDeclaredMethods()) {
+            Class<?>[] p = method.getParameterTypes();
+            final int eventIndex;
+            final boolean signatureMatches;
+
+            // Confirmed in YouTube 21.50.522 DEX:
+            // slc.b(bgkc, agnp) and slc.c(bgkc, bgkc, agnp).
+            if (method.getName().equals("b")
+                    && method.getReturnType() == void.class
+                    && p.length == 2
+                    && "bgkc".equals(simpleName(p[0]))
+                    && "agnp".equals(simpleName(p[1]))) {
+                eventIndex = 1;
+                signatureMatches = true;
+            } else if (method.getName().equals("c")
+                    && method.getReturnType() == void.class
+                    && p.length == 3
+                    && "bgkc".equals(simpleName(p[0]))
+                    && "bgkc".equals(simpleName(p[1]))
+                    && "agnp".equals(simpleName(p[2]))) {
+                eventIndex = 2;
+                signatureMatches = true;
+            } else {
+                signatureMatches = false;
+                eventIndex = -1;
+            }
+
+            if (!signatureMatches) continue;
+
+            try {
+                method.setAccessible(true);
+                XposedBridge.hookMethod(method, new XC_MethodHook(XC_MethodHook.PRIORITY_HIGHEST) {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam param) {
+                        if (!supportedBuild || param.args == null
+                                || param.args.length <= eventIndex) return;
+
+                        Object event = param.args[eventIndex];
+                        if (!(event instanceof Enum<?>)) {
+                            log("SHORTS_SELECTION_EVENT_UNEXPECTED_TYPE: "
+                                    + method.getName() + " type="
+                                    + (event == null ? "null" : event.getClass().getName()));
+                            return;
+                        }
+
+                        String eventName = ((Enum<?>) event).name();
+                        if ("SHORTS_TARGETED".equals(eventName)
+                                || "RESUME_TO_SHORTS".equals(eventName)) {
+                            param.setResult(null);
+                            log("BLOCKED_SHORTS_SELECTION: " + selectorClass.getName()
+                                    + "." + method.getName() + " event=" + eventName);
+                        }
+                    }
+                });
+                count++;
+                log("SHORTS_SELECTION_HOOKED: " + selectorClass.getName()
+                        + "." + method.getName() + parameterList(p));
+            } catch (Throwable error) {
+                log("SHORTS_SELECTION_HOOK_ERROR: " + method.getName() + ": " + error);
+            }
+        }
+
+        if (count == 0) log("SHORTS_SELECTION_METHOD_NOT_FOUND: slc.b/c");
+        return count;
+    }
+
+    private static int hookShortsRouteEvent(ClassLoader... loaders) {
+        Class<?> routeClass = resolveClass("defpackage.njc", loaders);
+        if (routeClass == null) routeClass = resolveClass("njc", loaders);
+        if (routeClass == null) {
+            log("SHORTS_ROUTE_EVENT_CLASS_MISSING: tried defpackage.njc and njc.");
+            return 0;
+        }
+
+        int count = 0;
+        for (Method method : routeClass.getDeclaredMethods()) {
+            Class<?>[] p = method.getParameterTypes();
+            if (!method.getName().equals("g")
+                    || method.getReturnType() != void.class
+                    || p.length != 2
+                    || !"agnp".equals(simpleName(p[0]))
+                    || !"bgkc".equals(simpleName(p[1]))) {
+                continue;
+            }
+
+            try {
+                method.setAccessible(true);
+                XposedBridge.hookMethod(method, new XC_MethodHook(XC_MethodHook.PRIORITY_HIGHEST) {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam param) {
+                        if (!supportedBuild || param.args == null || param.args.length == 0) return;
+                        Object event = param.args[0];
+                        if (!(event instanceof Enum<?>)) return;
+
+                        String eventName = ((Enum<?>) event).name();
+                        if ("SHORTS_TARGETED".equals(eventName)
+                                || "RESUME_TO_SHORTS".equals(eventName)) {
+                            param.setResult(null);
+                            log("BLOCKED_SHORTS_ROUTE_EVENT: " + routeClass.getName()
+                                    + ".g event=" + eventName);
+                        }
+                    }
+                });
+                count++;
+                log("SHORTS_ROUTE_EVENT_HOOKED: " + routeClass.getName()
+                        + ".g" + parameterList(p));
+            } catch (Throwable error) {
+                log("SHORTS_ROUTE_EVENT_HOOK_ERROR: " + error);
+            }
+        }
+
+        if (count == 0) log("SHORTS_ROUTE_EVENT_METHOD_NOT_FOUND: njc.g");
+        return count;
+    }
+
+    private static String simpleName(Class<?> type) {
+        String name = type.getName();
+        int separator = name.lastIndexOf('.');
+        return separator >= 0 ? name.substring(separator + 1) : name;
     }
 
     private static Class<?> resolveClass(String name, ClassLoader... loaders) {
