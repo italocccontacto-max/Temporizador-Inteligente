@@ -1,38 +1,49 @@
-# YouTube Shorts Guard 0.2.0 — LSPosed module
+# YouTube Shorts Guard 0.3.0 — LSPosed
 
-This is a route-level prototype for the installed YouTube build 21.50.522 / versionCode 1561322576.
+This is a version-specific prototype for YouTube 21.50.522 / versionCode 1561322576.
 
-## Evidence-based interception
+## 0.3.0 fix
 
-The module no longer references the obsolete `defpackage.lew` class. It hooks classes confirmed in the installed base.apk:
+The 0.2.0 LSPosed log showed:
 
-- `defpackage.lps.q()`: changes Shorts-first startup result 6 to the normal handler 3.
-- `defpackage.lps.k(Intent, boolean)`: changes direct Shorts action 6 and `/shorts/` path 7 to 3.
-- `defpackage.lps.l(Intent)`: changes ReelWatch navigation_endpoint classification 8 to 3.
-- `defpackage.lps.n(Intent, boolean, int)` and `lps.s(bxv, ktm)`: catch combined and pane classification paths.
-- `defpackage.pyy.b(int, agoi, bxix, bxix, boolean)`: final dispatcher fallback changes route IDs 6, 7, and 8 to handler 3. The earlier source investigation confirms 6 -> pzx (Shorts startup) and 3 -> pza (default route).
+1. APP_ATTACH_HOOK_INSTALLED
+2. LOAD_ERROR: ClassNotFoundException: defpackage.lps
+3. APP_ATTACHED
 
-The module checks the exact YouTube version before redirecting. Logs are written with the prefix `ShortsGuard/0.2.0` to LSPosed Manager's log viewer.
+The old code tried to resolve YouTube classes in handleLoadPackage, before Application.attach completed. Version 0.3.0 defers resolution and hook installation until after Application.attach, then tries the Application, Context, LSPosed and thread context classloaders. It reports each loader attempt.
+
+## Confirmed target methods from the supplied APK analysis
+
+- `defpackage.lps.q()`: Shorts-first startup route ID 6 -> default route 3.
+- `defpackage.lps.k(Intent, boolean)`: action `open.shorts` ID 6 and `/shorts/` URL ID 7 -> 3.
+- `defpackage.lps.l(Intent)`: ReelWatch endpoint ID 8 -> 3.
+- `defpackage.lps.n(Intent, boolean, int)`: combined route IDs 6/7/8 -> 3.
+- `defpackage.lps.s(bxv, ktm)`: ReelWatch pane ID 8 -> 3.
+- Optional final dispatcher `defpackage.pyy.b(int, agoi, bxix, bxix, boolean)`: IDs 6/7/8 -> 3.
+
+The uploaded analysis maps ID 6 to the Shorts-first handler `pzx` and ID 3 to the default handler `pza`.
 
 ## Build
 
-Requires JDK 17, Android SDK Platform 35, Android Gradle Plugin 8.7.3, Gradle 8.9.
+JDK 17, Android SDK Platform 35, Gradle 8.9, AGP 8.7.3.
 
 ```sh
 gradle --no-daemon clean :app:assembleDebug
 ```
 
-APK: `app/build/outputs/apk/debug/app-debug.apk`.
-
 ## Install and test
 
-1. Install the APK as a normal app.
-2. In LSPosed Manager, enable the module.
-3. In Scope, select only `com.google.android.youtube`.
-4. Force-stop YouTube and reopen it.
-5. Check LSPosed Manager → Logs for `LOAD_OK`, `HOOKS_INSTALLED`, `VERSION_OK`, and later `BLOCKED` or `BLOCKED_DISPATCH`.
-6. Test Shorts tab, direct `/shorts/` links, Shorts from Home/search/recommendations, and ordinary long-form video playback.
+Uninstall the previous debug-signed Shorts Guard APK if Android reports a signature mismatch. Install the new APK normally, enable it in LSPosed, and scope only `com.google.android.youtube`. Force-stop YouTube and reopen it.
 
-## Reversibility and limits
+## Required runtime verification
 
-Disable the module switch in LSPosed Manager and force-stop YouTube to restore normal behavior. This is not a Magisk flash ZIP. It is a version-specific internal hook, not a permanent guarantee against future YouTube updates or alternative Shorts paths; on-device validation is required.
+LSPosed Manager > Logs must show in this order:
+- `APP_ATTACHED`
+- `VERSION_OK`
+- `ROUTE_HOOK_INSTALL_START`
+- `CLASS_RESOLVED: defpackage.lps`
+- `HOOK_STATUS: lpsHooks=N dispatcherHooks=M`, where N must be > 0
+
+When attempting Shorts it should then show `BLOCKED_ROUTE` or `BLOCKED_DISPATCH`.
+
+If `defpackage.lps` cannot be resolved even after Application.attach, the module must not be described as functional; the loader log will identify every attempted loader. Disable it from LSPosed Manager to restore normal YouTube behavior. This is not a Magisk flash ZIP and is not guaranteed across future YouTube versions.
