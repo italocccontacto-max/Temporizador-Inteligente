@@ -2,11 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:allowBackup="false"
-        android:label="YouTube Shorts Guard 0.3.0"
+        android:label="YouTube Shorts Guard 0.4.0"
         android:supportsRtl="true">
 
         <meta-data android:name="xposedmodule" android:value="true" />
-        <meta-data android:name="xposeddescription" android:value="YouTube Shorts route blocker 0.3.0; installs hooks after Application.attach" />
+        <meta-data android:name="xposeddescription" android:value="YouTube Shorts navigation blocker 0.4.0; intercepts Shorts tab-selection events" />
         <meta-data android:name="xposedminversion" android:value="93" />
 
         <activity
