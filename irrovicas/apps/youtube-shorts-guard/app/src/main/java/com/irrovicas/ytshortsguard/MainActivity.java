@@ -18,7 +18,7 @@ public final class MainActivity extends Activity {
         content.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("YouTube Shorts Guard 0.3.0");
+        title.setText("YouTube Shorts Guard 0.4.0");
         title.setTextSize(24);
         title.setTypeface(null, Typeface.BOLD);
         content.addView(title);
@@ -37,12 +37,12 @@ public final class MainActivity extends Activity {
                 + "2. En Scope selecciona únicamente YouTube (com.google.android.youtube).\n"
                 + "3. Fuerza la detención de YouTube y vuelve a abrirlo.\n\n"
                 + "DIAGNÓSTICO\n"
-                + "Abre LSPosed Manager > Logs y busca ShortsGuard/0.3.0.\n"
+                + "Abre LSPosed Manager > Logs y busca ShortsGuard/0.4.0.\n"
                 + "El orden correcto ahora incluye APP_ATTACHED, VERSION_OK, SHORTS_SELECTOR_CLASS_RESOLVED y SHORTS_SELECTION_HOOKED. HOOK_STATUS debe informar shortsSelectionHooks mayor que cero (o shortsRouteEventHooks mayor que cero como respaldo).\n"
                 + "Al tocar la pestaña Shorts debe aparecer BLOCKED_SHORTS_SELECTION o BLOCKED_SHORTS_ROUTE_EVENT.\n\n"
                 + "DESACTIVACIÓN\n"
                 + "Desactiva el módulo desde LSPosed Manager y fuerza la detención de YouTube.\n\n"
-                + "Esta compilación está limitada a YouTube 21.50.522. La compilación no sustituye la prueba real en el dispositivo; no se debe dar por confirmado el bloqueo hasta ver HOOK_STATUS y BLOCKED_ROUTE en los registros.");
+                + "Esta compilación está limitada a YouTube 21.50.522. La compilación no sustituye la prueba real en el dispositivo; verifica SHORTS_SELECTION_EVENT_SEEN y BLOCKED_SHORTS_SELECTION (o BLOCKED_SHORTS_ROUTE_EVENT en el hook de respaldo).");
         content.addView(details);
 
         ScrollView scroll = new ScrollView(this);
