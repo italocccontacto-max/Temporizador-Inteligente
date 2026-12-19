@@ -59,7 +59,7 @@ jobs:
           cat > "$RUNNER_TEMP/ysg-dist/INSTALACION.txt" <<'EOF'
           YOUTUBE SHORTS GUARD — MÓDULO LSPOSED (PROTOTIPO)
 
-          1. Instala YouTubeShortsGuard-debug.apk como una aplicación Android normal.
+          1. Instala YouTubeShortsGuard-0.2.0-debug.apk como una aplicación Android normal.
           2. Abre LSPosed Manager.
           3. Activa YouTube Shorts Guard y selecciona SOLO com.google.android.youtube en Scope.
           4. En la pantalla de la app, consulta las instrucciones y diagnóstico.
@@ -76,10 +76,10 @@ jobs:
 
           (
             cd "$RUNNER_TEMP/ysg-dist"
-            zip -q YouTubeShortsGuard-0.2.0-LSPosed.zip YouTubeShortsGuard-debug.apk INSTALACION.txt
+            zip -q YouTubeShortsGuard-0.2.0-LSPosed.zip YouTubeShortsGuard-0.2.0-debug.apk INSTALACION.txt
           )
 
-          APK_SHA="$(sha256sum "$RUNNER_TEMP/ysg-dist/YouTubeShortsGuard-debug.apk" | awk '{print $1}')"
+          APK_SHA="$(sha256sum "$RUNNER_TEMP/ysg-dist/YouTubeShortsGuard-0.2.0-debug.apk" | awk '{print $1}')"
           ZIP_SHA="$(sha256sum "$RUNNER_TEMP/ysg-dist/YouTubeShortsGuard-LSPosed-Module.zip" | awk '{print $1}')"
           {
             echo '### YouTube Shorts Guard build'
