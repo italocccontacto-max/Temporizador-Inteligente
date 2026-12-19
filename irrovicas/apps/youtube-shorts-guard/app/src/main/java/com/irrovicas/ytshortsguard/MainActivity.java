@@ -26,7 +26,7 @@ public final class MainActivity extends Activity {
         TextView status = new TextView(this);
         status.setTextSize(16);
         status.setPadding(0, dp(18), 0, dp(18));
-        status.setText("Esta versión corrige el momento de carga: espera a que Application.attach() termine antes de buscar las clases internas de YouTube. La versión de YouTube debe ser 21.50.522 / 1561322576.");
+        status.setText("Esta versión intercepta los eventos SHORTS_TARGETED y RESUME_TO_SHORTS antes de que YouTube procese el destino FEshorts. Está limitada a YouTube 21.50.522 / 1561322576.");
         content.addView(status);
 
         TextView details = new TextView(this);
@@ -38,8 +38,8 @@ public final class MainActivity extends Activity {
                 + "3. Fuerza la detención de YouTube y vuelve a abrirlo.\n\n"
                 + "DIAGNÓSTICO\n"
                 + "Abre LSPosed Manager > Logs y busca ShortsGuard/0.3.0.\n"
-                + "El orden correcto ahora es APP_ATTACHED, VERSION_OK, ROUTE_HOOK_INSTALL_START, CLASS_RESOLVED y HOOK_STATUS con lpsHooks mayor que cero.\n"
-                + "Al intentar abrir Shorts deben aparecer BLOCKED_ROUTE o BLOCKED_DISPATCH.\n\n"
+                + "El orden correcto ahora incluye APP_ATTACHED, VERSION_OK, SHORTS_SELECTOR_CLASS_RESOLVED y SHORTS_SELECTION_HOOKED. HOOK_STATUS debe informar shortsSelectionHooks mayor que cero (o shortsRouteEventHooks mayor que cero como respaldo).\n"
+                + "Al tocar la pestaña Shorts debe aparecer BLOCKED_SHORTS_SELECTION o BLOCKED_SHORTS_ROUTE_EVENT.\n\n"
                 + "DESACTIVACIÓN\n"
                 + "Desactiva el módulo desde LSPosed Manager y fuerza la detención de YouTube.\n\n"
                 + "Esta compilación está limitada a YouTube 21.50.522. La compilación no sustituye la prueba real en el dispositivo; no se debe dar por confirmado el bloqueo hasta ver HOOK_STATUS y BLOCKED_ROUTE en los registros.");
