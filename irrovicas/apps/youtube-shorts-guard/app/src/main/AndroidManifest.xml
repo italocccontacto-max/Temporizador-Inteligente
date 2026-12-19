@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <package android:name="com.google.android.youtube" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:label="YouTube Shorts Guard"
+        android:description="@string/app_description"
+        android:supportsRtl="true">
+
+        <meta-data android:name="xposedmodule" android:value="true" />
+        <meta-data android:name="xposeddescription" android:value="Blocks YouTube Reel Watch navigation on verified build 21.50.522" />
+        <meta-data android:name="xposedminversion" android:value="93" />
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".ControlReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.irrovicas.ytshortsguard.action.ENABLE" />
+                <action android:name="com.irrovicas.ytshortsguard.action.DISABLE" />
+                <action android:name="com.irrovicas.ytshortsguard.action.TOGGLE" />
+            </intent-filter>
+        </receiver>
+
+        <provider
+            android:name=".SettingsProvider"
+            android:authorities="com.irrovicas.ytshortsguard.settings"
+            android:exported="true"
+            android:grantUriPermissions="false" />
+    </application>
+</manifest>
