@@ -1,4 +1,4 @@
-name: Build YouTube Shorts Guard LSPosed APK 0.4.1
+name: Build YouTube Shorts Guard LSPosed APK 0.4.2
 
 on:
   push:
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    name: Compile and package LSPosed module 0.4.1
+    name: Compile and package LSPosed module 0.4.2
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -56,13 +56,13 @@ jobs:
           "$BT/zipalign" -c -p 4 "$APK"
           "$BT/apksigner" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature.txt"
           "$BT/aapt" dump badging "$APK" | tee "$RUNNER_TEMP/apk-badging.txt"
-          grep -q "versionName='0.4.1-test'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -q "versionName='0.4.2-test'" "$RUNNER_TEMP/apk-badging.txt"
 
           mkdir -p "$RUNNER_TEMP/ysg-dist"
-          cp "$APK" "$RUNNER_TEMP/ysg-dist/YouTubeShortsGuard-0.4.1-debug.apk"
+          cp "$APK" "$RUNNER_TEMP/ysg-dist/YouTubeShortsGuard-0.4.2-debug.apk"
 
           cat > "$RUNNER_TEMP/ysg-dist/INSTALACION.txt" <<'EOF'
-          YOUTUBE SHORTS GUARD 0.4.1 — MÓDULO LSPOSED
+          YOUTUBE SHORTS GUARD 0.4.2 — MÓDULO LSPOSED
 
           COMPATIBILIDAD OBJETIVO
           YouTube 21.50.522 / versionCode 1561322576.
@@ -70,15 +70,15 @@ jobs:
           INSTALACIÓN
           1. Desactiva la versión anterior de YouTube Shorts Guard en LSPosed.
           2. Desinstala el APK 0.4.0 anterior si Android informa conflicto de firma (la clave debug del runner puede cambiar entre compilaciones).
-          3. Instala YouTubeShortsGuard-0.4.1-debug.apk como una app Android normal.
+          3. Instala YouTubeShortsGuard-0.4.2-debug.apk como una app Android normal.
           4. Activa el módulo en LSPosed y selecciona SOLO YouTube (com.google.android.youtube) en Scope.
           5. Fuerza la detención de YouTube y vuelve a abrirlo.
 
-          CORRECCIÓN 0.4.1
+          CORRECCIÓN 0.4.2
           El registro del dispositivo mostró que defpackage.lps no se encuentra. En 0.4.0 ese fallo abortaba la instalación completa. Ahora lps y pyy son opcionales: el módulo continúa con los hooks alternativos slc.b/slc.c y njc.g.
 
           LOGS OBLIGATORIOS
-          LSPosed Manager > Logs; buscar ShortsGuard/0.4.1.
+          LSPosed Manager > Logs; buscar ShortsGuard/0.4.2.
           La ausencia de defpackage.lps debe producir OPTIONAL_CLASS_MISSING, no FATAL_CLASS_MISSING ni un retorno anticipado.
           Deben aparecer SHORTS_SELECTOR_CLASS_RESOLVED y SHORTS_SELECTION_HOOKED, o los diagnósticos explícitos de clase/método no encontrado. HOOK_STATUS debe mostrar shortsSelectionHooks > 0 o shortsRouteEventHooks > 0.
           Al tocar Shorts deben aparecer SHORTS_SELECTION_EVENT_SEEN y BLOCKED_SHORTS_SELECTION (o SHORTS_ROUTE_EVENT_SEEN y BLOCKED_SHORTS_ROUTE_EVENT si se instala el hook alternativo).
@@ -93,13 +93,13 @@ jobs:
 
           (
             cd "$RUNNER_TEMP/ysg-dist"
-            zip -q YouTubeShortsGuard-0.4.1-LSPosed.zip YouTubeShortsGuard-0.4.1-debug.apk INSTALACION.txt
+            zip -q YouTubeShortsGuard-0.4.2-LSPosed.zip YouTubeShortsGuard-0.4.2-debug.apk INSTALACION.txt
           )
 
-          APK_SHA="$(sha256sum "$RUNNER_TEMP/ysg-dist/YouTubeShortsGuard-0.4.1-debug.apk" | awk '{print $1}')"
-          ZIP_SHA="$(sha256sum "$RUNNER_TEMP/ysg-dist/YouTubeShortsGuard-0.4.1-LSPosed.zip" | awk '{print $1}')"
+          APK_SHA="$(sha256sum "$RUNNER_TEMP/ysg-dist/YouTubeShortsGuard-0.4.2-debug.apk" | awk '{print $1}')"
+          ZIP_SHA="$(sha256sum "$RUNNER_TEMP/ysg-dist/YouTubeShortsGuard-0.4.2-LSPosed.zip" | awk '{print $1}')"
           {
-            echo '### YouTube Shorts Guard 0.4.1 build'
+            echo '### YouTube Shorts Guard 0.4.2 build'
             echo ''
             echo "- APK SHA-256: `$APK_SHA`"
             echo "- LSPosed bundle SHA-256: `$ZIP_SHA`"
@@ -110,10 +110,10 @@ jobs:
       - name: Upload APK and LSPosed distribution ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: YouTubeShortsGuard-LSPosed-0.4.1
+          name: YouTubeShortsGuard-LSPosed-0.4.2
           path: |
-            ${{ runner.temp }}/ysg-dist/YouTubeShortsGuard-0.4.1-debug.apk
-            ${{ runner.temp }}/ysg-dist/YouTubeShortsGuard-0.4.1-LSPosed.zip
+            ${{ runner.temp }}/ysg-dist/YouTubeShortsGuard-0.4.2-debug.apk
+            ${{ runner.temp }}/ysg-dist/YouTubeShortsGuard-0.4.2-LSPosed.zip
             ${{ runner.temp }}/ysg-dist/INSTALACION.txt
           if-no-files-found: error
           retention-days: 14

@@ -40,7 +40,7 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage;
  * Only YouTube 21.50.522 / 1561322576 is modified.
  */
 public final class HookEntry implements IXposedHookLoadPackage {
-    private static final String TAG = "ShortsGuard/0.4.1";
+    private static final String TAG = "ShortsGuard/0.4.2";
     private static final String TARGET_PACKAGE = "com.google.android.youtube";
     private static final String TARGET_VERSION = "21.50.522";
     private static final long TARGET_VERSION_CODE = 1561322576L;
@@ -176,14 +176,15 @@ public final class HookEntry implements IXposedHookLoadPackage {
                 lpparam.classLoader,
                 targetLoader
         );
-        int routeEventHooks = selectionHooks == 0
-                ? hookShortsRouteEvent(
-                        application.getClassLoader(),
-                        context.getClassLoader(),
-                        lpparam.classLoader,
-                        targetLoader
-                )
-                : 0;
+        // Install both protection layers. In YouTube 21.50.522,
+        // slc.c(bgkc, bgkc, agnp) forwards its event to njc.g(agnp, bgkc).
+        // Keep njc.g active even when slc.b/slc.c hooks are installed.
+        int routeEventHooks = hookShortsRouteEvent(
+                application.getClassLoader(),
+                context.getClassLoader(),
+                lpparam.classLoader,
+                targetLoader
+        );
 
         log("HOOK_STATUS: lpsHooks=" + hooks
                 + " dispatcherHooks=" + dispatchHooks

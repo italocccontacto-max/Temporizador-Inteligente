@@ -18,7 +18,7 @@ public final class MainActivity extends Activity {
         content.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("YouTube Shorts Guard 0.4.1");
+        title.setText("YouTube Shorts Guard 0.4.2");
         title.setTextSize(24);
         title.setTypeface(null, Typeface.BOLD);
         content.addView(title);
@@ -26,7 +26,7 @@ public final class MainActivity extends Activity {
         TextView status = new TextView(this);
         status.setTextSize(16);
         status.setPadding(0, dp(18), 0, dp(18));
-        status.setText("Esta versión intercepta los eventos SHORTS_TARGETED y RESUME_TO_SHORTS antes de que YouTube procese el destino FEshorts. Está limitada a YouTube 21.50.522 / 1561322576.");
+        status.setText("Esta versión intercepta SHORTS_TARGETED y RESUME_TO_SHORTS en la selección de pestaña y también en el despachador de ruta njc.g. Está limitada a YouTube 21.50.522 / 1561322576.");
         content.addView(status);
 
         TextView details = new TextView(this);
@@ -37,9 +37,9 @@ public final class MainActivity extends Activity {
                 + "2. En Scope selecciona únicamente YouTube (com.google.android.youtube).\n"
                 + "3. Fuerza la detención de YouTube y vuelve a abrirlo.\n\n"
                 + "DIAGNÓSTICO\n"
-                + "Abre LSPosed Manager > Logs y busca ShortsGuard/0.4.1.\n"
-                + "APP_ATTACHED y VERSION_OK confirman la carga y versión. defpackage.lps es opcional: aunque falte, el módulo debe continuar y resolver SHORTS_SELECTOR_CLASS_RESOLVED, SHORTS_SELECTION_HOOKED y HOOK_STATUS con shortsSelectionHooks mayor que cero (o shortsRouteEventHooks mayor que cero como respaldo).\n"
-                + "Al tocar la pestaña Shorts debe aparecer BLOCKED_SHORTS_SELECTION o BLOCKED_SHORTS_ROUTE_EVENT.\n\n"
+                + "Abre LSPosed Manager > Logs y busca ShortsGuard/0.4.2.\n"
+                + "APP_ATTACHED y VERSION_OK confirman la carga y versión. defpackage.lps es opcional. Deben instalarse SHORTS_SELECTION_HOOKED y SHORTS_ROUTE_EVENT_HOOKED; HOOK_STATUS debe mostrar shortsSelectionHooks=2 y shortsRouteEventHooks=1 en YouTube 21.50.522.\n"
+                + "Al tocar la pestaña Shorts debe aparecer SHORTS_SELECTION_EVENT_SEEN y/o SHORTS_ROUTE_EVENT_SEEN, seguido de BLOCKED_SHORTS_SELECTION o BLOCKED_SHORTS_ROUTE_EVENT.\n\n"
                 + "DESACTIVACIÓN\n"
                 + "Desactiva el módulo desde LSPosed Manager y fuerza la detención de YouTube.\n\n"
                 + "Esta compilación está limitada a YouTube 21.50.522. La ausencia de defpackage.lps ya no detiene la instalación de los hooks alternativos. La compilación no sustituye la prueba real en el dispositivo; verifica SHORTS_SELECTION_EVENT_SEEN y BLOCKED_SHORTS_SELECTION (o BLOCKED_SHORTS_ROUTE_EVENT en el hook de respaldo).");
