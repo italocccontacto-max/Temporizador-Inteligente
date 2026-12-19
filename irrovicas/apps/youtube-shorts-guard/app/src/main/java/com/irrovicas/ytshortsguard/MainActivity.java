@@ -18,40 +18,32 @@ public final class MainActivity extends Activity {
         content.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("YouTube Shorts Guard 0.2.0");
+        title.setText("YouTube Shorts Guard 0.3.0");
         title.setTextSize(24);
         title.setTypeface(null, Typeface.BOLD);
         content.addView(title);
 
-        TextView intro = new TextView(this);
-        intro.setTextSize(16);
-        intro.setPadding(0, dp(18), 0, dp(18));
-        intro.setText("Bloqueo de las rutas internas de Shorts y Reel Watch para YouTube 21.50.522.");
-        content.addView(intro);
+        TextView status = new TextView(this);
+        status.setTextSize(16);
+        status.setPadding(0, dp(18), 0, dp(18));
+        status.setText("Esta versión corrige el momento de carga: espera a que Application.attach() termine antes de buscar las clases internas de YouTube. La versión de YouTube debe ser 21.50.522 / 1561322576.");
+        content.addView(status);
 
-        TextView steps = new TextView(this);
-        steps.setTextSize(14);
-        steps.setText(
+        TextView details = new TextView(this);
+        details.setTextSize(14);
+        details.setText(
                 "ACTIVACIÓN\n"
-                + "1. Abre LSPosed Manager.\n"
-                + "2. Activa YouTube Shorts Guard.\n"
-                + "3. En Scope selecciona únicamente YouTube (com.google.android.youtube).\n"
-                + "4. Fuerza la detención de YouTube y vuelve a abrirlo.\n\n"
-                + "DESACTIVACIÓN\n"
-                + "Apaga el interruptor del módulo en LSPosed Manager y fuerza la detención de YouTube.\n\n"
-                + "QUÉ INTERCEPTA\n"
-                + "• Inicio Shorts-first (lps.q: ID 6).\n"
-                + "• Acción open.shorts y URL /shorts/ (lps.k: ID 6/7).\n"
-                + "• navigation_endpoint ReelWatch (lps.l: ID 8).\n"
-                + "• Clasificación combinada (lps.n / lps.s).\n"
-                + "• Despacho final de manejadores (pyy.b: IDs 6/7/8 → 3).\n\n"
-                + "COMPATIBILIDAD\n"
-                + "YouTube 21.50.522 / versionCode 1561322576.\n\n"
+                + "1. Activa YouTube Shorts Guard en LSPosed Manager.\n"
+                + "2. En Scope selecciona únicamente YouTube (com.google.android.youtube).\n"
+                + "3. Fuerza la detención de YouTube y vuelve a abrirlo.\n\n"
                 + "DIAGNÓSTICO\n"
-                + "Abre LSPosed Manager → Logs y busca ShortsGuard/0.2.0. Debes ver LOAD_OK, HOOKS_INSTALLED y VERSION_OK. Al intentar abrir Shorts debe aparecer BLOCKED o BLOCKED_DISPATCH.\n\n"
-                + "Esta versión usa rutas de navegación confirmadas en el DEX instalado. Aun así, requiere prueba en el dispositivo; ninguna modificación interna de YouTube puede garantizar compatibilidad perpetua con futuras actualizaciones."
-        );
-        content.addView(steps);
+                + "Abre LSPosed Manager > Logs y busca ShortsGuard/0.3.0.\n"
+                + "El orden correcto ahora es APP_ATTACHED, VERSION_OK, ROUTE_HOOK_INSTALL_START, CLASS_RESOLVED y HOOK_STATUS con lpsHooks mayor que cero.\n"
+                + "Al intentar abrir Shorts deben aparecer BLOCKED_ROUTE o BLOCKED_DISPATCH.\n\n"
+                + "DESACTIVACIÓN\n"
+                + "Desactiva el módulo desde LSPosed Manager y fuerza la detención de YouTube.\n\n"
+                + "Esta compilación está limitada a YouTube 21.50.522. La compilación no sustituye la prueba real en el dispositivo; no se debe dar por confirmado el bloqueo hasta ver HOOK_STATUS y BLOCKED_ROUTE en los registros.");
+        content.addView(details);
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(content);
