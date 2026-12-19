@@ -1,0 +1,97 @@
+name: Build YouTube Shorts Guard LSPosed APK
+
+on:
+  push:
+    branches:
+      - build/youtube-shorts-guard-0.1.0
+    paths:
+      - 'irrovicas/apps/youtube-shorts-guard/**'
+      - '.github/workflows/youtube-shorts-guard-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compile and package LSPosed module
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        working-directory: irrovicas/apps/youtube-shorts-guard
+        run: gradle --no-daemon --stacktrace clean :app:assembleDebug
+
+      - name: Verify APK and prepare LSPosed bundle
+        shell: bash
+        working-directory: irrovicas/apps/youtube-shorts-guard
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+
+          mkdir -p "$RUNNER_TEMP/ysg-dist"
+          cp "$APK" "$RUNNER_TEMP/ysg-dist/YouTubeShortsGuard-debug.apk"
+
+          cat > "$RUNNER_TEMP/ysg-dist/INSTALACION.txt" <<'EOF'
+          YOUTUBE SHORTS GUARD — MÓDULO LSPOSED (PROTOTIPO)
+
+          1. Instala YouTubeShortsGuard-debug.apk como una aplicación Android normal.
+          2. Abre LSPosed Manager.
+          3. Activa YouTube Shorts Guard y selecciona SOLO com.google.android.youtube en Scope.
+          4. Abre la app YouTube Shorts Guard y deja el interruptor activado.
+          5. Fuerza la detención de YouTube y vuelve a abrirlo.
+
+          Compatibilidad comprobada por código: YouTube 21.50.522 / versionCode 1561322576.
+          Este prototipo intercepta la ruta Reel Watch confirmada mediante lew.f().
+          Todavía requiere pruebas reales de Shorts desde pestaña, enlaces, búsqueda y recomendaciones.
+          No es un ZIP flasheable de Magisk: el módulo se instala como APK en LSPosed.
+          EOF
+
+          (
+            cd "$RUNNER_TEMP/ysg-dist"
+            zip -q YouTubeShortsGuard-LSPosed-Module.zip YouTubeShortsGuard-debug.apk INSTALACION.txt
+          )
+
+          APK_SHA="$(sha256sum "$RUNNER_TEMP/ysg-dist/YouTubeShortsGuard-debug.apk" | awk '{print $1}')"
+          ZIP_SHA="$(sha256sum "$RUNNER_TEMP/ysg-dist/YouTubeShortsGuard-LSPosed-Module.zip" | awk '{print $1}')"
+          {
+            echo '### YouTube Shorts Guard build'
+            echo ''
+            echo "- APK SHA-256: `$APK_SHA`"
+            echo "- LSPosed bundle SHA-256: `$ZIP_SHA`"
+            echo ''
+            echo 'The module is an APK installed through LSPosed Manager, not a Magisk flash ZIP.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK and LSPosed distribution ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: YouTubeShortsGuard-LSPosed-0.1.0
+          path: |
+            ${{ runner.temp }}/ysg-dist/YouTubeShortsGuard-debug.apk
+            ${{ runner.temp }}/ysg-dist/YouTubeShortsGuard-LSPosed-Module.zip
+            ${{ runner.temp }}/ysg-dist/INSTALACION.txt
+          if-no-files-found: error
+          retention-days: 14
