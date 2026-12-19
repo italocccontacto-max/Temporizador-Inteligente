@@ -40,7 +40,7 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage;
  * Only YouTube 21.50.522 / 1561322576 is modified.
  */
 public final class HookEntry implements IXposedHookLoadPackage {
-    private static final String TAG = "ShortsGuard/0.4.0";
+    private static final String TAG = "ShortsGuard/0.4.1";
     private static final String TARGET_PACKAGE = "com.google.android.youtube";
     private static final String TARGET_VERSION = "21.50.522";
     private static final long TARGET_VERSION_CODE = 1561322576L;
@@ -118,44 +118,53 @@ public final class HookEntry implements IXposedHookLoadPackage {
                 + "; contextLoader=" + describeLoader(context.getClassLoader())
                 + "; lsposedLoader=" + describeLoader(lpparam.classLoader));
 
+        ClassLoader appLoader = application.getClassLoader();
+        ClassLoader contextLoader = context.getClassLoader();
+        ClassLoader threadLoader = Thread.currentThread().getContextClassLoader();
+
+        // Treat each hook family independently. lps is not required for the
+        // newer Shorts tab-selection hooks; failure to resolve it must never
+        // short-circuit selector discovery.
         Class<?> lpsClass = resolveClass(
                 "defpackage.lps",
-                application.getClassLoader(),
-                context.getClassLoader(),
+                appLoader,
+                contextLoader,
                 lpparam.classLoader,
-                Thread.currentThread().getContextClassLoader()
+                threadLoader
         );
 
-        if (lpsClass == null) {
-            log("FATAL_CLASS_MISSING: defpackage.lps was not visible from any post-attach loader.");
-            ROUTE_HOOKS_INSTALLING.set(false);
-            return;
-        }
-
-        ClassLoader targetLoader = lpsClass.getClassLoader();
-        log("CLASS_RESOLVED: defpackage.lps via " + describeLoader(targetLoader));
-
         int hooks = 0;
-        hooks += hookAfterInt(lpsClass, "q", new Class<?>[0], new int[]{6});
-        hooks += hookAfterInt(lpsClass, "k",
-                new Class<?>[]{Intent.class, boolean.class}, new int[]{6, 7});
-        hooks += hookAfterInt(lpsClass, "l",
-                new Class<?>[]{Intent.class}, new int[]{8});
-        hooks += hookAfterInt(lpsClass, "n",
-                new Class<?>[]{Intent.class, boolean.class, int.class}, new int[]{6, 7, 8});
+        ClassLoader targetLoader = appLoader;
+        if (lpsClass == null) {
+            log("OPTIONAL_CLASS_MISSING: defpackage.lps; continuing with selector and route-event hooks.");
+        } else {
+            targetLoader = lpsClass.getClassLoader() != null
+                    ? lpsClass.getClassLoader() : appLoader;
+            log("CLASS_RESOLVED: " + lpsClass.getName()
+                    + " via " + describeLoader(targetLoader));
 
-        try {
-            Class<?> bxv = Class.forName("defpackage.bxv", false, targetLoader);
-            Class<?> ktm = Class.forName("defpackage.ktm", false, targetLoader);
-            hooks += hookAfterInt(lpsClass, "s", new Class<?>[]{bxv, ktm}, new int[]{8});
-        } catch (Throwable error) {
-            log("OPTIONAL_CLASS_MISSING: bxv/ktm for lps.s: " + error);
+            hooks += hookAfterInt(lpsClass, "q", new Class<?>[0], new int[]{6});
+            hooks += hookAfterInt(lpsClass, "k",
+                    new Class<?>[]{Intent.class, boolean.class}, new int[]{6, 7});
+            hooks += hookAfterInt(lpsClass, "l",
+                    new Class<?>[]{Intent.class}, new int[]{8});
+            hooks += hookAfterInt(lpsClass, "n",
+                    new Class<?>[]{Intent.class, boolean.class, int.class}, new int[]{6, 7, 8});
+
+            try {
+                Class<?> bxv = Class.forName("defpackage.bxv", false, targetLoader);
+                Class<?> ktm = Class.forName("defpackage.ktm", false, targetLoader);
+                hooks += hookAfterInt(lpsClass, "s", new Class<?>[]{bxv, ktm}, new int[]{8});
+            } catch (Throwable error) {
+                log("OPTIONAL_CLASS_MISSING: bxv/ktm for lps.s: " + error);
+            }
         }
 
-        // Final dispatch fallback. Its absence does not cancel the lps classifier hooks.
+        // The dispatcher is another independent fallback and may exist even
+        // when the old route-classifier (lps) is absent.
         Class<?> pyyClass = resolveClass("defpackage.pyy",
-                application.getClassLoader(), context.getClassLoader(),
-                lpparam.classLoader, targetLoader);
+                appLoader, contextLoader, lpparam.classLoader,
+                targetLoader, threadLoader);
         int dispatchHooks = pyyClass == null ? 0 : hookDispatcher(pyyClass);
 
         // The APK's navigation-selection callback constructs FEshorts for
