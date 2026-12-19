@@ -80,7 +80,7 @@ jobs:
           )
 
           APK_SHA="$(sha256sum "$RUNNER_TEMP/ysg-dist/YouTubeShortsGuard-0.2.0-debug.apk" | awk '{print $1}')"
-          ZIP_SHA="$(sha256sum "$RUNNER_TEMP/ysg-dist/YouTubeShortsGuard-LSPosed-Module.zip" | awk '{print $1}')"
+          ZIP_SHA="$(sha256sum "$RUNNER_TEMP/ysg-dist/YouTubeShortsGuard-0.2.0-LSPosed.zip" | awk '{print $1}')"
           {
             echo '### YouTube Shorts Guard build'
             echo ''
@@ -95,8 +95,8 @@ jobs:
         with:
           name: YouTubeShortsGuard-LSPosed-0.2.0
           path: |
-            ${{ runner.temp }}/ysg-dist/YouTubeShortsGuard-debug.apk
-            ${{ runner.temp }}/ysg-dist/YouTubeShortsGuard-LSPosed-Module.zip
+            ${{ runner.temp }}/ysg-dist/YouTubeShortsGuard-0.2.0-debug.apk
+            ${{ runner.temp }}/ysg-dist/YouTubeShortsGuard-0.2.0-LSPosed.zip
             ${{ runner.temp }}/ysg-dist/INSTALACION.txt
           if-no-files-found: error
           retention-days: 14
