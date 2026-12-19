@@ -5,12 +5,9 @@ import android.os.Bundle;
 import android.graphics.Typeface;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 
 public final class MainActivity extends Activity {
-    private TextView status;
-
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -26,44 +23,20 @@ public final class MainActivity extends Activity {
         title.setTypeface(null, Typeface.BOLD);
         content.addView(title);
 
-        TextView subtitle = new TextView(this);
-        subtitle.setText("Bloquea la navegación a Reel Watch de YouTube mediante LSPosed.");
-        subtitle.setTextSize(15);
-        subtitle.setPadding(0, dp(10), 0, dp(18));
-        content.addView(subtitle);
-
-        Switch toggle = new Switch(this);
-        toggle.setText("Bloquear Shorts / Reel Watch");
-        toggle.setTextSize(17);
-        toggle.setChecked(Settings.isEnabled(this));
-        content.addView(toggle);
-
-        status = new TextView(this);
-        status.setTextSize(14);
-        status.setPadding(0, dp(18), 0, dp(12));
+        TextView status = new TextView(this);
+        status.setTextSize(16);
+        status.setPadding(0, dp(18), 0, dp(18));
+        status.setText("El módulo bloquea la navegación Reel Watch de YouTube 21.50.522.\n\nPara activarlo o desactivarlo, utiliza el interruptor principal de YouTube Shorts Guard en LSPosed Manager. Después fuerza la detención de YouTube y vuelve a abrirlo.");
         content.addView(status);
-        updateStatus(toggle.isChecked());
 
-        TextView note = new TextView(this);
-        note.setText("IMPORTANTE\n1. Instala esta app como APK normal.\n2. En LSPosed, activa el módulo y selecciona únicamente YouTube.\n3. Fuerza la detención de YouTube después de cambiar el interruptor.\n4. Esta versión intercepta la entrada Reel Watch (mwd) creada por defpackage.lew.f. No modifica directamente el reproductor normal de vídeo.\n\nEl módulo funciona en modo seguro: si no puede verificar la versión o el método esperado, no intercepta nada. Todavía requiere pruebas en el dispositivo para confirmar la cobertura de todas las rutas de Shorts.");
-        note.setTextSize(14);
-        note.setPadding(0, dp(12), 0, 0);
-        content.addView(note);
-
-        toggle.setOnCheckedChangeListener((button, checked) -> {
-            Settings.setEnabled(this, checked);
-            updateStatus(checked);
-        });
+        TextView details = new TextView(this);
+        details.setTextSize(14);
+        details.setText("Ámbito: únicamente com.google.android.youtube.\n\nMétodo interceptado: defpackage.lew.f(auev, Map, long, String).\n\nDestino cancelado: mwd (ReelWatchFragment).\n\nCompatibilidad: YouTube 21.50.522 / 1561322576.\n\nEsta es una versión de prueba corregida. Aún se deben verificar en el dispositivo las entradas desde la pestaña Shorts, enlaces directos, búsqueda y recomendaciones, además de confirmar que los vídeos convencionales siguen reproduciéndose.");
+        content.addView(details);
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(content);
         setContentView(scroll);
-    }
-
-    private void updateStatus(boolean enabled) {
-        status.setText(enabled
-                ? "Estado: ACTIVADO. Fuerza la detención de YouTube para cerrar cualquier sesión de Shorts que ya esté abierta."
-                : "Estado: DESACTIVADO. YouTube conserva su navegación normal.");
     }
 
     private int dp(int value) {
