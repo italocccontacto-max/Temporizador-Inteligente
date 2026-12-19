@@ -2,10 +2,7 @@ package com.irrovicas.ytshortsguard;
 
 import android.content.Context;
 import android.content.pm.PackageInfo;
-import android.net.Uri;
-import android.os.Bundle;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Map;
 
@@ -15,24 +12,25 @@ import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 /**
- * LSPosed hook for YouTube 21.50.522.
+ * Narrow LSPosed hook for YouTube 21.50.522 / 1561322576.
  *
- * The decompiled lew.f(auev, Map, long, String) method constructs a
- * navigation descriptor for mwd (ReelWatchFragment), sets
- * reels_fragment_descriptor=true and dispatches that destination.
+ * Decompiled evidence:
+ *  - defpackage.lew is the only recovered concrete subclass of avgx.
+ *  - Its f(auev, Map, long, String) implementation unconditionally builds
+ *    ksx.c(mwd.class, ...), sets reels_fragment_descriptor=true, and
+ *    dispatches that destination.
  *
- * This prototype cancels only that confirmed ReelWatch navigation path
- * when the PlaybackStartDescriptor contains the boea endpoint extension.
- * It is version/signature gated and fail-open on any unexpected condition.
+ * This build cancels that exact navigation method. It deliberately avoids
+ * checking internal protobuf extensions or a cross-process settings provider:
+ * both were unnecessary and could fail-open before the navigation was blocked.
  *
- * Important: this is not yet proof that all Shorts entry routes are covered.
+ * Disable/enable the module using the master switch in LSPosed Manager.
  */
 public final class HookEntry implements IXposedHookLoadPackage {
     private static final String TAG = "ShortsGuard";
     private static final String TARGET_PACKAGE = "com.google.android.youtube";
     private static final String TARGET_VERSION = "21.50.522";
     private static final long TARGET_VERSION_CODE = 1561322576L;
-    private static final Uri SETTINGS_URI = Uri.parse("content://" + Settings.AUTHORITY);
 
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
@@ -42,6 +40,7 @@ public final class HookEntry implements IXposedHookLoadPackage {
             Class<?> lewClass = Class.forName("defpackage.lew", false, lpparam.classLoader);
             Method target = null;
             int matches = 0;
+
             for (Method method : lewClass.getDeclaredMethods()) {
                 if (isTargetMethod(method)) {
                     target = method;
@@ -49,9 +48,8 @@ public final class HookEntry implements IXposedHookLoadPackage {
                 }
             }
 
-            // Do not hook an ambiguous overload set.
             if (matches != 1 || target == null) {
-                log("Expected exactly one lew.f signature, found " + matches + "; hook not installed.");
+                log("FAIL: expected one lew.f(auev, Map, long, String); found " + matches);
                 return;
             }
 
@@ -59,44 +57,26 @@ public final class HookEntry implements IXposedHookLoadPackage {
             XposedBridge.hookMethod(target, new XC_MethodHook(XC_MethodHook.PRIORITY_HIGHEST) {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
-                    try {
-                        Context context = currentApplication();
-                        if (context == null || !isExpectedBuild(context)) return;
-                        if (!readEnabled(context)) return;
-                        if (!hasReelWatchDescriptor(param.args[0], param.thisObject.getClass().getClassLoader())) {
-                            return;
-                        }
-                        log("Blocked ReelWatch navigation via defpackage.lew.f().");
-                        param.setResult(null);
-                    } catch (Throwable error) {
-                        log("Hook check failed; allowing original navigation: " + error);
+                    Context context = currentApplication();
+                    if (context == null) {
+                        log("FAIL-OPEN: Application context unavailable at lew.f invocation.");
+                        return;
                     }
+
+                    if (!isExpectedBuild(context)) {
+                        log("FAIL-OPEN: YouTube version does not match " + TARGET_VERSION
+                                + " / " + TARGET_VERSION_CODE);
+                        return;
+                    }
+
+                    log("BLOCKED: cancelled ReelWatch destination mwd via lew.f().");
+                    param.setResult(null);
                 }
             });
-            log("Hook installed for expected lew.f signature; runtime version check is deferred until first call.");
+
+            log("INSTALLED: hooked defpackage.lew.f(auev, Map, long, String) in YouTube process.");
         } catch (Throwable error) {
-            log("Hook setup failed (fail-open): " + error);
-        }
-    }
-
-    private static Context currentApplication() {
-        try {
-            Class<?> activityThread = Class.forName("android.app.ActivityThread");
-            Method currentApplication = activityThread.getDeclaredMethod("currentApplication");
-            Object app = currentApplication.invoke(null);
-            return app instanceof Context ? (Context) app : null;
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
-    private static boolean isExpectedBuild(Context context) {
-        try {
-            PackageInfo info = context.getPackageManager().getPackageInfo(TARGET_PACKAGE, 0);
-            long code = info.getLongVersionCode();
-            return TARGET_VERSION.equals(info.versionName) && code == TARGET_VERSION_CODE;
-        } catch (Throwable ignored) {
-            return false;
+            log("FAIL: hook installation error: " + error);
         }
     }
 
@@ -111,60 +91,25 @@ public final class HookEntry implements IXposedHookLoadPackage {
                 && method.getReturnType() == void.class;
     }
 
-    private static boolean hasReelWatchDescriptor(Object playbackStartDescriptor, ClassLoader loader) throws Exception {
-        if (playbackStartDescriptor == null) return false;
-
-        // In lew.f(), the bgkc endpoint is read from auevVar.b.
-        Field endpointField = findField(playbackStartDescriptor.getClass(), "b");
-        Object bgkc = endpointField.get(playbackStartDescriptor);
-        if (bgkc == null) return false;
-
-        Class<?> boeaClass = Class.forName("defpackage.boea", false, loader);
-        Field extensionField = findField(boeaClass, "b");
-        Object extension = extensionField.get(null);
-        if (extension == null) return false;
-
-        Method hasExtension = findCompatibleMethod(bgkc.getClass(), "c", extension.getClass());
-        Object present = hasExtension.invoke(bgkc, extension);
-        return Boolean.TRUE.equals(present);
-    }
-
-    private static Method findCompatibleMethod(Class<?> type, String name, Class<?> argumentType) throws Exception {
-        Class<?> current = type;
-        while (current != null) {
-            for (Method method : current.getDeclaredMethods()) {
-                if (method.getName().equals(name)
-                        && method.getParameterTypes().length == 1
-                        && method.getParameterTypes()[0].isAssignableFrom(argumentType)) {
-                    method.setAccessible(true);
-                    return method;
-                }
-            }
-            current = current.getSuperclass();
-        }
-        throw new NoSuchMethodException(type.getName() + "." + name + "(" + argumentType.getName() + ")");
-    }
-
-    private static Field findField(Class<?> type, String name) throws Exception {
-        Class<?> current = type;
-        while (current != null) {
-            try {
-                Field field = current.getDeclaredField(name);
-                field.setAccessible(true);
-                return field;
-            } catch (NoSuchFieldException ignored) {
-                current = current.getSuperclass();
-            }
-        }
-        throw new NoSuchFieldException(type.getName() + "." + name);
-    }
-
-    private static boolean readEnabled(Context context) {
+    private static Context currentApplication() {
         try {
-            Bundle result = context.getContentResolver().call(SETTINGS_URI, "get_state", null, null);
-            return result != null && result.getBoolean("enabled", false);
+            Class<?> activityThread = Class.forName("android.app.ActivityThread");
+            Method currentApplication = activityThread.getDeclaredMethod("currentApplication");
+            Object app = currentApplication.invoke(null);
+            return app instanceof Context ? (Context) app : null;
         } catch (Throwable error) {
-            log("Cannot read module setting; fail-open: " + error);
+            log("Could not obtain Application context: " + error);
+            return null;
+        }
+    }
+
+    private static boolean isExpectedBuild(Context context) {
+        try {
+            PackageInfo info = context.getPackageManager().getPackageInfo(TARGET_PACKAGE, 0);
+            return TARGET_VERSION.equals(info.versionName)
+                    && info.getLongVersionCode() == TARGET_VERSION_CODE;
+        } catch (Throwable error) {
+            log("Could not verify YouTube version: " + error);
             return false;
         }
     }
