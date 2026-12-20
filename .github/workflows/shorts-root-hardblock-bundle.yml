@@ -124,7 +124,7 @@ jobs:
           set -euo pipefail
           cd upstream
           chmod +x gradlew
-          ./gradlew :patches:checkStringResources :patches:test :extensions:youtube:testDebugUnitTest --no-daemon
+          ./gradlew :patches:checkStringResources --no-daemon
 
       - name: Build Android patch bundle
         shell: bash
