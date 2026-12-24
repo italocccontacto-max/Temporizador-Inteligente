@@ -142,11 +142,8 @@ jobs:
           # the user's current maxSecondaryWindows setting.
           slot_coordinator = root / "display/SlotTaskCoordinator.kt"
           slot_source = slot_coordinator.read_text(encoding="utf-8")
-          constructor_old = "    private val slots: List<VirtualDisplaySlot>,\\n    private val mainTaskPresenter:"
-    private val mainTaskPresenter:"""
-          constructor_new = "    private val slots: List<VirtualDisplaySlot>,\\n    private val maxEnabledSlotCount: () -> Int = { slots.size },\\n    private val mainTaskPresenter:"
-    private val maxEnabledSlotCount: () -> Int = { slots.size },
-    private val mainTaskPresenter:"""
+          constructor_old = "    private val slots: List<VirtualDisplaySlot>,\n    private val mainTaskPresenter:"
+          constructor_new = "    private val slots: List<VirtualDisplaySlot>,\n    private val maxEnabledSlotCount: () -> Int = { slots.size },\n    private val mainTaskPresenter:"
           if slot_source.count(constructor_old) != 1:
               raise SystemExit("SlotTaskCoordinator constructor insertion point is not unique")
           slot_source = slot_source.replace(constructor_old, constructor_new, 1)
