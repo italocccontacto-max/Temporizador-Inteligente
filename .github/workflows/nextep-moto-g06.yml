@@ -95,7 +95,7 @@ jobs:
                           defined.add(node.get("name"))
           missing = {}
           for path in (root / "kotlin").rglob("*.kt"):
-              for name in re.findall(r"R\.string\.([A-Za-z0-9_]+)", path.read_text(encoding="utf-8")):
+              for name in re.findall(r"(?<!android\.)R\.string\.([A-Za-z0-9_]+)", path.read_text(encoding="utf-8")):
                   if name not in defined:
                       missing.setdefault(name, []).append(str(path))
           if missing:
