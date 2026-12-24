@@ -142,15 +142,15 @@ jobs:
           # the user's current maxSecondaryWindows setting.
           slot_coordinator = root / "display/SlotTaskCoordinator.kt"
           slot_source = slot_coordinator.read_text(encoding="utf-8")
-          constructor_pattern = re.compile(r"(private val slots: List<VirtualDisplaySlot>,\\s*)(private val mainTaskPresenter:)")
+          constructor_pattern = re.compile(r"(private val slots: List<VirtualDisplaySlot>,\s*)(private val mainTaskPresenter:)")
           slot_source, constructor_count = constructor_pattern.subn(
-              r"\\1private val maxEnabledSlotCount: () -> Int = { slots.size },\\n    \\2",
+              r"\1private val maxEnabledSlotCount: () -> Int = { slots.size },\n    \2",
               slot_source, count=1,
           )
           if constructor_count != 1:
               raise SystemExit(f"Expected one SlotTaskCoordinator constructor; found {constructor_count}")
 
-          main_slot_pattern = re.compile(r"slotRecords\\.indexOfFirst(?=\\s*\\{\\s*record\\s*->[\\s\\S]{0,350}?tasks\\.none \\{ it\\.displayId == ready\\.displayId \\})")
+          main_slot_pattern = re.compile(r"slotRecords\.indexOfFirst(?=\s*\{\s*record\s*->[\s\S]{0,350}?tasks\.none \{ it\.displayId == ready\.displayId \})")
           slot_source, main_count = main_slot_pattern.subn(
               "slotRecords.take(maxEnabledSlotCount().coerceIn(0, slotRecords.size)).indexOfFirst",
               slot_source, count=1,
@@ -158,7 +158,7 @@ jobs:
           if main_count != 1:
               raise SystemExit(f"Expected one main-task auto-minimize slot search; found {main_count}")
 
-          recent_slot_pattern = re.compile(r"slotRecords\\.indexOfFirst(?=\\s*\\{\\s*record\\s*->[\\s\\S]{0,350}?running\\.none \\{ it\\.displayId == ready\\.displayId \\})")
+          recent_slot_pattern = re.compile(r"slotRecords\.indexOfFirst(?=\s*\{\s*record\s*->[\s\S]{0,350}?running\.none \{ it\.displayId == ready\.displayId \})")
           slot_source, recent_count = recent_slot_pattern.subn(
               "slotRecords.take(maxEnabledSlotCount().coerceIn(0, slotRecords.size)).indexOfFirst",
               slot_source, count=1,
@@ -169,9 +169,9 @@ jobs:
 
           controller_path = root / "systemui/NeXtepWindowController.kt"
           controller_source = controller_path.read_text(encoding="utf-8")
-          call_pattern = re.compile(r"(?m)^([ \\t]*)slots = slotWindows,\\n\\1mainTaskPresenter = mainTaskPresenter,")
+          call_pattern = re.compile(r"(?m)^([ \t]*)slots = slotWindows,\n\1mainTaskPresenter = mainTaskPresenter,")
           controller_source, call_count = call_pattern.subn(
-              r"\\1slots = slotWindows,\\n\\1maxEnabledSlotCount = { maxSecondaryWindows },\\n\\1mainTaskPresenter = mainTaskPresenter,",
+              r"\1slots = slotWindows,\n\1maxEnabledSlotCount = { maxSecondaryWindows },\n\1mainTaskPresenter = mainTaskPresenter,",
               controller_source, count=1,
           )
           if call_count != 1:
