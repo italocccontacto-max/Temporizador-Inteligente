@@ -6,7 +6,7 @@ on:
       - build/nextep-moto-g06-20261224
     paths:
       - '.github/workflows/nextep-moto-g06.yml'
-      - 'ci/nextep-moto-g06.patch.gz.b64'
+      - 'ci/patch.parts/**'
   workflow_dispatch:
 
 permissions:
@@ -36,11 +36,12 @@ jobs:
           path: nextep-source
           persist-credentials: false
 
-      - name: Decode and apply Motorola patch
+      - name: Reassemble and apply verified Motorola patch
         shell: bash
         run: |
           set -euo pipefail
-          base64 --decode build-recipe/ci/nextep-moto-g06.patch.gz.b64 | gzip --decompress --stdout > /tmp/nextep-moto-g06.patch
+          cat build-recipe/ci/patch.parts/part* | base64 --decode | xz --decompress --stdout > /tmp/nextep-moto-g06.patch
+          test -s /tmp/nextep-moto-g06.patch
           git -C nextep-source apply --check /tmp/nextep-moto-g06.patch
           git -C nextep-source apply /tmp/nextep-moto-g06.patch
           test -f nextep-source/README_MOTO_G06.md
