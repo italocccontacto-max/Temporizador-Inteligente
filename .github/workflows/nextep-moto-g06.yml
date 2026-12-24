@@ -138,6 +138,67 @@ jobs:
               raise SystemExit("Scene broadcast is missing its ordered result receiver")
           print("PASS: SystemUI enforces CONTROL_PERMISSION on senders; scene requests no longer require it from SystemUI.")
 
+          # Auto-minimize must never park a task in a secondary slot hidden by
+          # the user's current maxSecondaryWindows setting.
+          slot_coordinator = root / "display/SlotTaskCoordinator.kt"
+          slot_source = slot_coordinator.read_text(encoding="utf-8")
+          constructor_old = """    private val slots: List<VirtualDisplaySlot>,
+    private val mainTaskPresenter:"""
+          constructor_new = """    private val slots: List<VirtualDisplaySlot>,
+    private val maxEnabledSlotCount: () -> Int = { slots.size },
+    private val mainTaskPresenter:"""
+          if slot_source.count(constructor_old) != 1:
+              raise SystemExit("SlotTaskCoordinator constructor insertion point is not unique")
+          slot_source = slot_source.replace(constructor_old, constructor_new, 1)
+
+          main_slot_old = """slotRecords.indexOfFirst { record ->
+                    val ready = record.state as? SlotState.Ready ?: return@indexOfFirst false
+                    record.pendingComponent == null && record.retainedTaskId == null &&
+                        !shouldRecoverMigratedTask(record) &&
+                        tasks.none { it.displayId == ready.displayId }
+                }"""
+          main_slot_new = """slotRecords.take(maxEnabledSlotCount().coerceIn(0, slotRecords.size)).indexOfFirst { record ->
+                    val ready = record.state as? SlotState.Ready ?: return@indexOfFirst false
+                    record.pendingComponent == null && record.retainedTaskId == null &&
+                        !shouldRecoverMigratedTask(record) &&
+                        tasks.none { it.displayId == ready.displayId }
+                }"""
+          recent_slot_old = """slotRecords.indexOfFirst { record ->
+                    val ready = record.state as? SlotState.Ready ?: return@indexOfFirst false
+                    record.pendingComponent == null && record.retainedTaskId == null &&
+                        !shouldRecoverMigratedTask(record) && running.none { it.displayId == ready.displayId }
+                }"""
+          recent_slot_new = """slotRecords.take(maxEnabledSlotCount().coerceIn(0, slotRecords.size)).indexOfFirst { record ->
+                    val ready = record.state as? SlotState.Ready ?: return@indexOfFirst false
+                    record.pendingComponent == null && record.retainedTaskId == null &&
+                        !shouldRecoverMigratedTask(record) && running.none { it.displayId == ready.displayId }
+                }"""
+          if slot_source.count(main_slot_old) != 1:
+              raise SystemExit("Main-task auto-minimize candidate block is not unique")
+          if slot_source.count(recent_slot_old) != 1:
+              raise SystemExit("Recent-task auto-minimize candidate block is not unique")
+          slot_source = slot_source.replace(main_slot_old, main_slot_new, 1)
+          slot_source = slot_source.replace(recent_slot_old, recent_slot_new, 1)
+          slot_coordinator.write_text(slot_source, encoding="utf-8")
+
+          controller_path = root / "systemui/NeXtepWindowController.kt"
+          controller_source = controller_path.read_text(encoding="utf-8")
+          call_old = """                slots = slotWindows,
+                mainTaskPresenter = mainTaskPresenter,"""
+          call_new = """                slots = slotWindows,
+                maxEnabledSlotCount = { maxSecondaryWindows },
+                mainTaskPresenter = mainTaskPresenter,"""
+          if controller_source.count(call_old) != 1:
+              raise SystemExit("NeXtepWindowController coordinator call site is not unique")
+          controller_source = controller_source.replace(call_old, call_new, 1)
+          controller_path.write_text(controller_source, encoding="utf-8")
+
+          if slot_source.count("slotRecords.take(maxEnabledSlotCount().coerceIn(0, slotRecords.size)).indexOfFirst { record ->") != 2:
+              raise SystemExit("Auto-minimize still has an unbounded secondary-slot search")
+          if "maxEnabledSlotCount = { maxSecondaryWindows }" not in controller_source:
+              raise SystemExit("Current maxSecondaryWindows value is not wired to SlotTaskCoordinator")
+          print("PASS: both automatic minimize paths respect the configured secondary-slot limit.")
+
           assert "setPadding(dp(8), dp(3), dp(8), dp(3))" not in controller.read_text(encoding="utf-8")
           assert "LayoutParams(LayoutParams.WRAP_CONTENT" not in controller.read_text(encoding="utf-8")
           assert new_route.strip() in source
