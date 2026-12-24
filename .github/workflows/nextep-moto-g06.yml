@@ -121,8 +121,8 @@ jobs:
           # Do not also require SystemUI to hold the module's signature permission.
           scene_repository = root / "config/SceneRepository.kt"
           scene_source = scene_repository.read_text(encoding="utf-8")
-          pattern = re.compile(r"(context\\.sendOrderedBroadcast\\(\\s*request,\\s*)TriggerBroadcastContract\\.CONTROL_PERMISSION(\\s*,\\s*object : BroadcastReceiver\\(\\))")
-          scene_source, permission_count = pattern.subn(r"\\1null\\2", scene_source)
+          pattern = re.compile(r"(context\.sendOrderedBroadcast\(\s*request,\s*)TriggerBroadcastContract\.CONTROL_PERMISSION(\s*,\s*object : BroadcastReceiver\(\))")
+          scene_source, permission_count = pattern.subn(r"\1null\2", scene_source)
           if permission_count != 1:
               raise SystemExit(
                   f"Expected one scene broadcast with the receiver-side permission mistake; found {permission_count}"
@@ -130,11 +130,11 @@ jobs:
           scene_repository.write_text(scene_source, encoding="utf-8")
 
           systemui_runtime = (root / "systemui/SystemUiRuntime.kt").read_text(encoding="utf-8")
-          if not re.search(r"registerReceiver\\(\\s*controlReceiver,\\s*filter,\\s*TriggerBroadcastContract\\.CONTROL_PERMISSION", systemui_runtime):
+          if not re.search(r"registerReceiver\(\s*controlReceiver,\s*filter,\s*TriggerBroadcastContract\.CONTROL_PERMISSION", systemui_runtime):
               raise SystemExit("SystemUI sender-permission gate was unexpectedly changed")
           if pattern.search(scene_source):
               raise SystemExit("Scene broadcast still incorrectly requires SystemUI to hold CONTROL_PERMISSION")
-          if not re.search(r"context\\.sendOrderedBroadcast\\(\\s*request,\\s*null,\\s*object : BroadcastReceiver\\(\\)", scene_source):
+          if not re.search(r"context\.sendOrderedBroadcast\(\s*request,\s*null,\s*object : BroadcastReceiver\(\)", scene_source):
               raise SystemExit("Scene broadcast is missing its ordered result receiver")
           print("PASS: SystemUI enforces CONTROL_PERMISSION on senders; scene requests no longer require it from SystemUI.")
 
