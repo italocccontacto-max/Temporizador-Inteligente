@@ -104,6 +104,26 @@ jobs:
           PY
           git diff --check
 
+      - name: Inspeccionar contexto exacto de los errores Kotlin
+        working-directory: nextep-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo '## Contexto Kotlin para diagnóstico'
+            for spec in \
+              'app/src/main/kotlin/io/github/lujinxin/nextep/config/SceneRepository.kt:1:70' \
+              'app/src/main/kotlin/io/github/lujinxin/nextep/display/TaskSwitcherView.kt:1:65' \
+              'app/src/main/kotlin/io/github/lujinxin/nextep/systemui/NeXtepWindowController.kt:925:965'; do
+              file="${spec%%:*}"
+              rest="${spec#*:}"
+              start="${rest%%:*}"
+              end="${rest##*:}"
+              echo "### $file ($start-$end)"
+              nl -ba "$file" | sed -n "${start},${end}p"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          nl -ba app/src/main/kotlin/io/github/lujinxin/nextep/systemui/NeXtepWindowController.kt | sed -n '925,965p'
       - name: Configurar JDK 21
         uses: actions/setup-java@v4
         with:
