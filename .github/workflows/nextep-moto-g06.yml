@@ -103,7 +103,22 @@ jobs:
               source = source.replace(before, after, 1)
           controller.write_text(source, encoding="utf-8")
 
-          assert "setPadding(dp(8), dp(3), dp(8), dp(3))" not in source
+          # A new launcher app becomes the main task; park the previous main
+          # task into a truly empty secondary slot when one is available.
+          coordinator = root / "display/SlotTaskCoordinator.kt"
+          source = coordinator.read_text(encoding="utf-8")
+          old_route = "        return openInMain(normalized)\\n"
+          new_route = "        return openInMain(normalized, autoMinimizeCurrent = true)\\n"
+          route_count = source.count(old_route)
+          if route_count != 1:
+              raise SystemExit(f"Expected one default launcher route; found {route_count}")
+          source = source.replace(old_route, new_route, 1)
+          coordinator.write_text(source, encoding="utf-8")
+
+          assert "setPadding(dp(8), dp(3), dp(8), dp(3))" not in controller.read_text(encoding="utf-8")
+          assert "LayoutParams(LayoutParams.WRAP_CONTENT" not in controller.read_text(encoding="utf-8")
+          assert new_route.strip() in source
+          print("PASS: R imports, pixel types and smart launcher auto-minimize route applied.")
           assert "LayoutParams(LayoutParams.WRAP_CONTENT" not in source
           print("PASS: R imports and dp(Float)-to-pixel-Int conversions applied exactly once.")
           PY
