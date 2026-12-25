@@ -193,9 +193,9 @@ jobs:
           print("PASS: R imports and dp(Float)-to-pixel-Int conversions applied exactly once.")
           PY
           python3 nextep-source/tools/verify_spanish_localization.py
-          grep -F 'versionCode = 25'
-          grep -F 'versionName = "2.2.2-moto-g06-es-plus"'
-          grep -F 'versionCode=25'
+          grep -F 'versionCode = 25' nextep-source/app/build.gradle.kts
+          grep -F 'versionName = "2.2.2-moto-g06-es-plus"' nextep-source/app/build.gradle.kts
+          grep -F 'versionCode=25' nextep-source/app/src/main/resources/META-INF/xposed/module.prop
 
       - name: Aplicar rediseño GLASS naranja (solo presentación)
         shell: bash
