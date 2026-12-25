@@ -542,18 +542,17 @@ jobs:
           end = len(source) if next_test < 0 else next_test
           block = source[start:end]
           matches = re.findall(r"(?<![0-9])(?:3_830|3830)f?(?![0-9])", block)
-          if len(matches) != 1:
-              raise SystemExit(f"Expected one obsolete 3830px boundary in the named test; found {matches}")
+          if len(matches) != 2:
+              raise SystemExit(f"Expected two old 3830px expectations (maxOffset and viewport input); found {matches}")
           updated, count = re.subn(
               r"(?<![0-9])(?:3_830|3830)(?P<suffix>f?)(?![0-9])",
               lambda match: "3_840" + match.group("suffix"),
               block,
-              count=1,
           )
-          if count != 1:
-              raise SystemExit("Could not update the legacy canvas boundary assertion.")
+          if count != 2:
+              raise SystemExit("Could not update both legacy canvas edge expectations.")
           path.write_text(source[:start] + updated + source[end:], encoding="utf-8")
-          print("PASS: legacy maxOffset expectation now matches the 3840px viewport-complete boundary.")
+          print("PASS: maxOffset and viewport test input both use the 3840px fully-visible right edge.")
           PY
 
       - name: Verificar XML y referencias de recursos
