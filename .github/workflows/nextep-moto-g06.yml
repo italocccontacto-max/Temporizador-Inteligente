@@ -1,4 +1,4 @@
-name: Build NeXtep para Moto G06 — Español Plus
+name: Build NeXtep para Moto G06 — GLASS naranja
 
 on:
   push:
@@ -9,18 +9,19 @@ on:
       - 'ci/patch.parts/**'
       - 'ci/spanish.parts/**'
       - 'ci/features.parts/**'
+      - 'ci/ui.parts/**'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: nextep-moto-g06-plus-${{ github.ref }}
+  group: nextep-moto-g06-glass-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Compilar, probar y verificar APK Plus
+    name: Compilar, probar y verificar APK GLASS
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
@@ -192,9 +193,88 @@ jobs:
           print("PASS: R imports and dp(Float)-to-pixel-Int conversions applied exactly once.")
           PY
           python3 nextep-source/tools/verify_spanish_localization.py
-          grep -F 'versionCode = 25' nextep-source/app/build.gradle.kts
-          grep -F 'versionName = "2.2.2-moto-g06-es-plus"' nextep-source/app/build.gradle.kts
-          grep -F 'versionCode=25' nextep-source/app/src/main/resources/META-INF/xposed/module.prop
+          grep -F 'versionCode = 26' nextep-source/app/build.gradle.kts
+          grep -F 'versionName = "2.2.2-moto-g06-es-glass"' nextep-source/app/build.gradle.kts
+          grep -F 'versionCode=26' nextep-source/app/src/main/resources/META-INF/xposed/module.prop
+
+      - name: Aplicar rediseño GLASS naranja (solo presentación)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat build-recipe/ci/ui.parts/part* | base64 --decode > /tmp/nextep-glass-ui.patch.xz
+          echo 'd01d4e602076b0b1812dc57510e80c851b0b8a4e0d5611c4d7a287cf6c8e777b  /tmp/nextep-glass-ui.patch.xz' | sha256sum --check -
+          xz --decompress --stdout /tmp/nextep-glass-ui.patch.xz > /tmp/nextep-glass-ui.patch
+          echo 'c3486175abeaad95d663a547de4991b4f2c3014f3c1f2357287d2b10be1315a6  /tmp/nextep-glass-ui.patch' | sha256sum --check -
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          patch = Path("/tmp/nextep-glass-ui.patch").read_text(encoding="utf-8")
+          entries = re.findall(r"^diff --git a/(.+?) b/(.+?)$", patch, re.MULTILINE)
+          allowed = {
+              "app/src/main/kotlin/io/github/lujinxin/nextep/config/AboutScreen.kt",
+              "app/src/main/kotlin/io/github/lujinxin/nextep/config/AdvancedScreen.kt",
+              "app/src/main/kotlin/io/github/lujinxin/nextep/config/ClipboardHistorySection.kt",
+              "app/src/main/kotlin/io/github/lujinxin/nextep/config/LiquidGlassRenderer.kt",
+              "app/src/main/kotlin/io/github/lujinxin/nextep/config/PriceComparisonSection.kt",
+              "app/src/main/kotlin/io/github/lujinxin/nextep/config/QuickAccessSection.kt",
+              "app/src/main/kotlin/io/github/lujinxin/nextep/config/ScenesSection.kt",
+              "app/src/main/kotlin/io/github/lujinxin/nextep/config/SettingsPalette.kt",
+              "app/src/main/kotlin/io/github/lujinxin/nextep/config/SettingsScreen.kt",
+              "app/src/main/kotlin/io/github/lujinxin/nextep/display/TaskSwitcherView.kt",
+              "app/src/main/kotlin/io/github/lujinxin/nextep/systemui/ControlAreaVideoProgressView.kt",
+              "app/src/main/kotlin/io/github/lujinxin/nextep/systemui/ControlAreaVideoView.kt",
+              "app/src/main/kotlin/io/github/lujinxin/nextep/systemui/MediaControlView.kt",
+              "app/src/main/kotlin/io/github/lujinxin/nextep/systemui/NeXtepWindowController.kt",
+              "app/src/main/kotlin/io/github/lujinxin/nextep/systemui/RecentTasksView.kt",
+              "app/src/main/kotlin/io/github/lujinxin/nextep/systemui/TopAppStripView.kt",
+              "app/src/main/kotlin/io/github/lujinxin/nextep/systemui/WorkspaceGlassPalette.kt",
+              "app/src/main/kotlin/io/github/lujinxin/nextep/systemui/WorkspaceMonitorView.kt",
+              "app/src/main/kotlin/io/github/lujinxin/nextep/systemui/WorkspaceWallpaperBackdrop.kt",
+              "app/src/main/res/values/themes.xml",
+              "app/src/main/res/values-night/themes.xml",
+          }
+          actual = set()
+          if len(entries) != len(allowed):
+              raise SystemExit(f"Expected {len(allowed)} UI files; patch contains {len(entries)}")
+          for old, new in entries:
+              if old != new or old not in allowed:
+                  raise SystemExit(f"Non-UI or unexpected file in visual patch: {old} -> {new}")
+              if old in actual:
+                  raise SystemExit(f"Duplicate patch path: {old}")
+              actual.add(old)
+          if actual != allowed:
+              raise SystemExit(f"UI allowlist mismatch; missing={sorted(allowed - actual)}")
+          print(f"PASS: visual patch touches exactly {len(actual)} allowlisted presentation files.")
+          PY
+          git -C nextep-source apply --check /tmp/nextep-glass-ui.patch
+          git -C nextep-source apply /tmp/nextep-glass-ui.patch
+          git -C nextep-source diff --check
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          gradle = Path("nextep-source/app/build.gradle.kts")
+          source = gradle.read_text(encoding="utf-8")
+          for old, new in (
+              ("versionCode = 25", "versionCode = 26"),
+              ('versionName = "2.2.2-moto-g06-es-plus"', 'versionName = "2.2.2-moto-g06-es-glass"'),
+          ):
+              if source.count(old) != 1:
+                  raise SystemExit(f"Expected one build metadata value {old!r}")
+              source = source.replace(old, new, 1)
+          gradle.write_text(source, encoding="utf-8")
+
+          module_prop = Path("nextep-source/app/src/main/resources/META-INF/xposed/module.prop")
+          source = module_prop.read_text(encoding="utf-8")
+          if source.count("versionCode=25") != 1:
+              raise SystemExit("Expected one module.prop versionCode=25")
+          module_prop.write_text(source.replace("versionCode=25", "versionCode=26", 1), encoding="utf-8")
+
+          assert 'versionName = "2.2.2-moto-g06-es-glass"' in gradle.read_text(encoding="utf-8")
+          assert "versionCode=26" in module_prop.read_text(encoding="utf-8")
+          print("PASS: GLASS build metadata versionCode 26 / versionName 2.2.2-moto-g06-es-glass.")
+          PY
 
       - name: Verificar XML y referencias de recursos
         working-directory: nextep-source
@@ -313,7 +393,7 @@ jobs:
         shell: bash
         run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
 
-      - name: Verificar localización, metadatos, alineación y firma
+      - name: Verificar español, GLASS, metadatos, alineación y firma
         if: always()
         working-directory: nextep-source
         shell: bash
@@ -324,27 +404,29 @@ jobs:
           test -s "$apk"
           bt="$ANDROID_HOME/build-tools/36.0.0"
           "$bt/aapt" dump badging "$apk" | tee /tmp/apk-badging.txt
-          grep -F "package: name='io.github.lujinxin.nextep' versionCode='25' versionName='2.2.2-moto-g06-es-plus'" /tmp/apk-badging.txt
+          grep -F "package: name='io.github.lujinxin.nextep' versionCode='26' versionName='2.2.2-moto-g06-es-glass'" /tmp/apk-badging.txt
           "$bt/zipalign" -c -v 4 "$apk"
           "$bt/apksigner" verify --verbose --print-certs "$apk"
           sha256sum "$apk" | tee /tmp/apk-sha256.txt
           stat -c 'Tamaño del APK: %s bytes' "$apk" | tee /tmp/apk-size.txt
           {
-            echo '## NeXtep Moto G06 — Español Plus'
+            echo '## NeXtep Moto G06 — GLASS naranja'
             echo '- Código upstream: `73b111f01e5556d84a7acbd680081d78bf9b5379`'
             echo '- Paquete: `io.github.lujinxin.nextep`'
-            echo '- Versión: `2.2.2-moto-g06-es-plus` (versionCode 25)'
-            echo '- Localización: verificador español ejecutado'
+            echo '- Versión: `2.2.2-moto-g06-es-glass` (versionCode 26)'
+            echo '- Localización: verificador español ejecutado
+- Interfaz: Glassmorphism compacto, ámbar/naranja, temas claro y oscuro
+- Alcance: 21 archivos visuales autorizados; lógica funcional fuera del parche'
             echo '- Integración: 12 slots / escenas / portapapeles / acceso rápido / Pomodoro / gestos ampliados'
             echo '### SHA-256'
             cat /tmp/apk-sha256.txt
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Subir APK español Plus
+      - name: Subir APK GLASS naranja
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: NeXtep-Moto-G06-Android15-Espanol-Plus-debug-APK
+          name: NeXtep-Moto-G06-Android15-GLASS-Orange-debug-APK
           path: nextep-source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: warn
           retention-days: 14
