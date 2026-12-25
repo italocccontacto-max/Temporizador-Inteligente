@@ -18,7 +18,7 @@ on:
       - 'ci/workbench43-fix.parts/**'
       - 'ci/workbench43-audit-2.3.1.parts/**'
       - 'ci/workbench43-audit-2.3.2.patch.xz.b64'
-      - 'ci/workbench43-ui-polish-2.3.3.patch.xz.b64'
+      - 'ci/workbench43-ui-polish-2.3.3.parts/**'
       - 'ci/workbench43-kotlin-token-fix.patch'
   workflow_dispatch:
 
@@ -611,8 +611,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cat build-recipe/ci/workbench43-ui-polish-2.3.3.patch.xz.b64 | base64 --decode > /tmp/nextep-glass-ui-polish-2.3.3.patch.xz
-          # The decompressed patch is pinned by SHA-256 below; this also validates the decoded archive payload.
+          cat build-recipe/ci/workbench43-ui-polish-2.3.3.parts/part* | base64 --decode > /tmp/nextep-glass-ui-polish-2.3.3.patch.xz
+          echo '24c9cbcbb94bf193ece9b5539db6616dd0d6f6d2be27e54126f93d97b96403eb  /tmp/nextep-glass-ui-polish-2.3.3.patch.xz' | sha256sum --check -
           xz --decompress --stdout /tmp/nextep-glass-ui-polish-2.3.3.patch.xz > /tmp/nextep-glass-ui-polish-2.3.3.patch
           echo '5e87e4efd3e72f13bcb030938fb52c358994797580dfad36b571ea86f3602f18  /tmp/nextep-glass-ui-polish-2.3.3.patch' | sha256sum --check -
           python3 - <<'PY'
