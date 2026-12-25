@@ -650,6 +650,7 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           import glob
+          import os
           import xml.etree.ElementTree as ET
 
           paths = sorted(glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml"))
@@ -677,7 +678,7 @@ jobs:
           print(f"PASS: {totals['tests']} unit tests, {totals['failures']} failures, {totals['errors']} errors, {totals['skipped']} skipped.")
           with open("/tmp/nextep-junit-summary.txt", "w", encoding="utf-8") as out:
               out.write(f"{totals['tests']} tests; {totals['failures']} failures; {totals['errors']} errors; {totals['skipped']} skipped")
-          with open("$GITHUB_STEP_SUMMARY", "a", encoding="utf-8") as out:
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
               out.write("## JUnit results\\n")
               out.write(f"- Tests: {totals['tests']}\\n- Failures: {totals['failures']}\\n- Errors: {totals['errors']}\\n- Skipped: {totals['skipped']}\\n")
           PY
