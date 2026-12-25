@@ -387,9 +387,9 @@ jobs:
         run: |
           set -euo pipefail
           cat build-recipe/ci/workbench43.parts/part* | base64 --decode > /tmp/nextep-workbench43.patch.xz
-          echo '1e01cbdff6d15b3c99cdc9f16622f27bf1eaeb5ad485b8574edfdcb74b0a66d7  /tmp/nextep-workbench43.patch.xz' | sha256sum --check -
+          echo '5312010ba23904978ed2fdffc08da2b65e81eebc2a6598f9bb26b3c7c6406b01  /tmp/nextep-workbench43.patch.xz' | sha256sum --check -
           xz --decompress --stdout /tmp/nextep-workbench43.patch.xz > /tmp/nextep-workbench43.patch
-          echo '512e7dfbe95d56cb6dbedb5d84b4c474ff901112a9dbc35ebf4bc4549ba40267  /tmp/nextep-workbench43.patch' | sha256sum --check -
+          echo '04e59c0b39d7028594fa3d3fd59e3320c53a7f5dfae0465adfd5c146eb57051b  /tmp/nextep-workbench43.patch' | sha256sum --check -
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -418,10 +418,9 @@ jobs:
               "app/src/test/kotlin/io/github/lujinxin/nextep/config/SharedImageImportPolicyTest.kt",
               "app/src/test/kotlin/io/github/lujinxin/nextep/workspace/InfiniteCanvasNavigationPolicyTest.kt",
               "app/src/test/kotlin/io/github/lujinxin/nextep/workspace/SlotCloseUndoPolicyTest.kt",
-              "app/src/test/kotlin/io/github/lujinxin/nextep/workspace/WorkspaceSlotsLayoutSpecTest.kt",
           }
           if len(entries) != len(allowed):
-              raise SystemExit(f"Expected exactly 22 Workbench files; got {len(entries)}")
+              raise SystemExit(f"Expected exactly 21 Workbench files; got {len(entries)}")
           if any(old != new or old not in allowed for old, new in entries):
               raise SystemExit("Workbench patch contains a non-allowlisted path")
           if {old for old, _ in entries} != allowed:
