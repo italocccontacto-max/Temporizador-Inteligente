@@ -193,9 +193,9 @@ jobs:
           print("PASS: R imports and dp(Float)-to-pixel-Int conversions applied exactly once.")
           PY
           python3 nextep-source/tools/verify_spanish_localization.py
-          grep -F 'versionCode = 26' nextep-source/app/build.gradle.kts
-          grep -F 'versionName = "2.2.2-moto-g06-es-glass"' nextep-source/app/build.gradle.kts
-          grep -F 'versionCode=26' nextep-source/app/src/main/resources/META-INF/xposed/module.prop
+          grep -F 'versionCode = 25'
+          grep -F 'versionName = "2.2.2-moto-g06-es-plus"'
+          grep -F 'versionCode=25'
 
       - name: Aplicar rediseño GLASS naranja (solo presentación)
         shell: bash
@@ -414,9 +414,9 @@ jobs:
             echo '- Código upstream: `73b111f01e5556d84a7acbd680081d78bf9b5379`'
             echo '- Paquete: `io.github.lujinxin.nextep`'
             echo '- Versión: `2.2.2-moto-g06-es-glass` (versionCode 26)'
-            echo '- Localización: verificador español ejecutado
-- Interfaz: Glassmorphism compacto, ámbar/naranja, temas claro y oscuro
-- Alcance: 21 archivos visuales autorizados; lógica funcional fuera del parche'
+            echo '- Localización: verificador español ejecutado'
+            echo '- Interfaz: Glassmorphism compacto, ámbar/naranja, temas claro y oscuro'
+            echo '- Alcance: 21 archivos visuales autorizados; lógica funcional fuera del parche'
             echo '- Integración: 12 slots / escenas / portapapeles / acceso rápido / Pomodoro / gestos ampliados'
             echo '### SHA-256'
             cat /tmp/apk-sha256.txt
