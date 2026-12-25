@@ -13,7 +13,6 @@ on:
       - 'ci/ui-fix.parts/**'
       - 'ci/vfx.parts/**'
       - 'ci/assets/nextep-glass-backdrop/**'
-      - 'ci/panes43.parts/**'
   workflow_dispatch:
 
 permissions:
@@ -381,82 +380,6 @@ jobs:
           print("PASS: VFX build metadata versionCode 27 / versionName 2.2.3-moto-g06-es-glass-vfx.")
           PY
 
-      - name: Integrar NeXtep Workbench 4.3
-        shell: bash
-        run: |
-          set -euo pipefail
-          cat build-recipe/ci/panes43.parts/part* | base64 --decode > /tmp/nextep-panes43.patch.xz
-          echo '97bce90e628df20ee421993dd4ec50657d34b77fcd112144d72e21ef1dc2cfd6  /tmp/nextep-panes43.patch.xz' | sha256sum --check -
-          xz --decompress --stdout /tmp/nextep-panes43.patch.xz > /tmp/nextep-panes43.patch
-          echo '4737391ed7ae438cbc721f78c2e97b7f2dcbd56baeef9ebb758b10eb11023ddf  /tmp/nextep-panes43.patch' | sha256sum --check -
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          patch = Path("/tmp/nextep-panes43.patch").read_text(encoding="utf-8")
-          entries = re.findall(r"^diff --git a/(.+?) b/(.+?)$", patch, re.MULTILINE)
-          allowed = {
-              "src/main/AndroidManifest.xml",
-              "src/main/kotlin/io/github/lujinxin/nextep/config/ClipboardHistoryRepository.kt",
-              "src/main/kotlin/io/github/lujinxin/nextep/config/ClipboardHistorySection.kt",
-              "src/main/kotlin/io/github/lujinxin/nextep/config/MainActivity.kt",
-              "src/main/kotlin/io/github/lujinxin/nextep/config/SceneRepository.kt",
-              "src/main/kotlin/io/github/lujinxin/nextep/config/ScenesSection.kt",
-              "src/main/kotlin/io/github/lujinxin/nextep/config/SettingsRepository.kt",
-              "src/main/kotlin/io/github/lujinxin/nextep/config/SettingsScreen.kt",
-              "src/main/kotlin/io/github/lujinxin/nextep/config/SharedImageImportPolicy.kt",
-              "src/main/kotlin/io/github/lujinxin/nextep/config/WorkspaceConfigContract.kt",
-              "src/main/kotlin/io/github/lujinxin/nextep/display/SlotTaskCoordinator.kt",
-              "src/main/kotlin/io/github/lujinxin/nextep/display/TaskSwitcherView.kt",
-              "src/main/kotlin/io/github/lujinxin/nextep/systemui/InfiniteCanvasIndicatorView.kt",
-              "src/main/kotlin/io/github/lujinxin/nextep/systemui/NeXtepWindowController.kt",
-              "src/main/kotlin/io/github/lujinxin/nextep/systemui/TopAppStripView.kt",
-              "src/main/kotlin/io/github/lujinxin/nextep/workspace/InfiniteCanvasNavigationPolicy.kt",
-              "src/main/kotlin/io/github/lujinxin/nextep/workspace/SlotCloseUndoPolicy.kt",
-              "src/main/kotlin/io/github/lujinxin/nextep/workspace/WorkspaceSlotsLayoutSpec.kt",
-              "src/main/res/values-es/strings.xml",
-              "src/main/res/values/strings.xml",
-              "src/test/kotlin/io/github/lujinxin/nextep/config/SharedImageImportPolicyTest.kt",
-              "src/test/kotlin/io/github/lujinxin/nextep/workspace/InfiniteCanvasNavigationPolicyTest.kt",
-              "src/test/kotlin/io/github/lujinxin/nextep/workspace/SlotCloseUndoPolicyTest.kt",
-              "src/test/kotlin/io/github/lujinxin/nextep/workspace/WorkspaceSlotsLayoutSpecTest.kt",
-          }
-          if len(entries) != len(allowed):
-              raise SystemExit(f"Expected exactly {len(allowed)} Workbench files; got {len(entries)}")
-          if any(old != new or old not in allowed for old, new in entries):
-              raise SystemExit("Workbench patch contains a non-allowlisted path")
-          if {old for old, _ in entries} != allowed:
-              raise SystemExit("Workbench file allowlist is incomplete")
-          print("PASS: Workbench patch touches exactly 24 app/source/test files.")
-          PY
-          git -C nextep-source apply --check --directory=app /tmp/nextep-panes43.patch
-          git -C nextep-source apply --directory=app /tmp/nextep-panes43.patch
-          git -C nextep-source diff --check
-
-          python3 - <<'PY'
-          from pathlib import Path
-
-          gradle = Path("nextep-source/app/build.gradle.kts")
-          source = gradle.read_text(encoding="utf-8")
-          replacements = (
-              ("versionCode = 27", "versionCode = 28"),
-              ('versionName = "2.2.3-moto-g06-es-glass-vfx"', 'versionName = "2.3.0-moto-g06-es-glass-panes43"'),
-          )
-          for old, new in replacements:
-              if source.count(old) != 1:
-                  raise SystemExit(f"Expected one build value {old!r}")
-              source = source.replace(old, new, 1)
-          gradle.write_text(source, encoding="utf-8")
-
-          prop = Path("nextep-source/app/src/main/resources/META-INF/xposed/module.prop")
-          value = prop.read_text(encoding="utf-8")
-          if value.count("versionCode=27") != 1:
-              raise SystemExit("Expected one module.prop versionCode=27")
-          prop.write_text(value.replace("versionCode=27", "versionCode=28", 1), encoding="utf-8")
-          print("PASS: Workbench metadata is versionCode 28 / 2.3.0-moto-g06-es-glass-panes43.")
-          PY
-          python3 nextep-source/tools/verify_spanish_localization.py
-
       - name: Verificar XML y referencias de recursos
         working-directory: nextep-source
         shell: bash
@@ -514,7 +437,7 @@ jobs:
         run: |
           set -euo pipefail
           test -d app/src/main/kotlin
-          tar -czf /tmp/NeXtep-Moto-G06-Workbench43-source-audit.tar.gz app/src/main/kotlin app/src/main/res app/src/main/AndroidManifest.xml
+          tar -czf /tmp/NeXtep-Moto-G06-Plus-source-audit.tar.gz app/src/main/kotlin app/src/main/res app/src/main/AndroidManifest.xml
           sha256sum /tmp/NeXtep-Moto-G06-Plus-source-audit.tar.gz
 
       - name: Subir fuentes aplicadas para auditoría independiente
@@ -585,7 +508,7 @@ jobs:
           test -s "$apk"
           bt="$ANDROID_HOME/build-tools/36.0.0"
           "$bt/aapt" dump badging "$apk" | tee /tmp/apk-badging.txt
-          grep -F "package: name='io.github.lujinxin.nextep' versionCode='28' versionName='2.3.0-moto-g06-es-glass-panes43'" /tmp/apk-badging.txt
+          grep -F "package: name='io.github.lujinxin.nextep' versionCode='27' versionName='2.2.3-moto-g06-es-glass-vfx'" /tmp/apk-badging.txt
           "$bt/aapt" dump resources "$apk" | tee /tmp/apk-resources.txt >/dev/null
           grep -F 'nextep_glass_backdrop' /tmp/apk-resources.txt
           "$bt/zipalign" -c -v 4 "$apk"
@@ -593,13 +516,13 @@ jobs:
           sha256sum "$apk" | tee /tmp/apk-sha256.txt
           stat -c 'Tamaño del APK: %s bytes' "$apk" | tee /tmp/apk-size.txt
           {
-            echo '## NeXtep Moto G06 — Workbench 4.3 + GLASS/VFX'
+            echo '## NeXtep Moto G06 — GLASS naranja + VFX'
             echo '- Código upstream: `73b111f01e5556d84a7acbd680081d78bf9b5379`'
             echo '- Paquete: `io.github.lujinxin.nextep`'
-            echo '- Versión: `2.3.0-moto-g06-es-glass-panes43` (versionCode 28)'
+            echo '- Versión: `2.2.3-moto-g06-es-glass-vfx` (versionCode 27)'
             echo '- Localización: verificador español ejecutado'
             echo '- Interfaz: GLASS compacto, temas claro/oscuro, fondo WebP original y VFX ambientales ligeros'
-            echo '- Alcance: 21 archivos GLASS + 6 archivos VFX + Workbench 4.3 (24 archivos de código/pruebas) + wallpaper WebP'
+            echo '- Alcance: 21 archivos visuales GLASS + 6 archivos de presentación VFX + 1 fondo WebP; lógica multitarea intacta'
             echo '- Integración: 12 slots / escenas / portapapeles / acceso rápido / Pomodoro / gestos ampliados'
             echo '### SHA-256'
             cat /tmp/apk-sha256.txt
@@ -609,7 +532,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: NeXtep-Moto-G06-Android15-Workbench43-GLASS-VFX-debug-APK
+          name: NeXtep-Moto-G06-Android15-GLASS-Orange-debug-APK
           path: nextep-source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: warn
           retention-days: 14
