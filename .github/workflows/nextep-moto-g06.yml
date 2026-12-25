@@ -489,9 +489,9 @@ jobs:
         run: |
           set -euo pipefail
           cat build-recipe/ci/workbench43-audit-2.3.1.parts/part* | base64 --decode > /tmp/nextep-workbench43-audit.patch.xz
-          echo 'f308199ed2fdff03a19d0981dc3488c3feb93f6ae203631b168781ccbf8e220a  /tmp/nextep-workbench43-audit.patch.xz' | sha256sum --check -
+          echo '69221c53d8b0f08fe7e0c88bd143763e6736ef7b6eb4da8e6165e69172eb867a  /tmp/nextep-workbench43-audit.patch.xz' | sha256sum --check -
           xz --decompress --stdout /tmp/nextep-workbench43-audit.patch.xz > /tmp/nextep-workbench43-audit.patch
-          echo 'ea561202da8365e1cfccdaae5daa15bdc9f54d85d1635467a4edc6723d76d9e3  /tmp/nextep-workbench43-audit.patch' | sha256sum --check -
+          echo 'c4e9dbf733cc27797d89ec6b0fcc41e3a2e36715bc0d0d618483df4bd02912a5  /tmp/nextep-workbench43-audit.patch' | sha256sum --check -
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -513,12 +513,11 @@ jobs:
               "app/src/main/res/xml/clipboard_file_paths.xml",
               "app/src/test/kotlin/io/github/lujinxin/nextep/config/SharedImageImportPolicyTest.kt",
               "app/src/test/kotlin/io/github/lujinxin/nextep/workspace/InfiniteCanvasNavigationPolicyTest.kt",
-              "app/src/test/kotlin/io/github/lujinxin/nextep/workspace/WorkspaceSlotsLayoutSpecTest.kt",
           }
           paths = [a for a, _ in entries]
           if len(entries) != len(allowed) or any(a != b or a not in allowed for a, b in entries) or set(paths) != allowed:
-              raise SystemExit(f"Audit patch differs from 15-file allowlist: {paths}")
-          print("PASS: audit patch touches exactly 15 approved source, resource and test files.")
+              raise SystemExit(f"Audit patch differs from 14-file allowlist: {paths}")
+          print("PASS: audit patch touches exactly 14 approved source, resource and test files.")
           PY
           git -C nextep-source apply --check /tmp/nextep-workbench43-audit.patch
           git -C nextep-source apply /tmp/nextep-workbench43-audit.patch
