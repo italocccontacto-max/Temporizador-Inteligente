@@ -635,17 +635,17 @@ jobs:
           settings = Path("nextep-source/settings.gradle.kts")
           source = settings.read_text(encoding="utf-8")
           pattern = re.compile(
-              r"\\nplugins \\{\\n"
-              r'    id\\("org\\.gradle\\.toolchains\\.foojay-resolver-convention"\\) version "1\\.0\\.0"\\n'
-              r"\\}\\n",
+              r"\nplugins \{\n"
+              r'    id\("org\.gradle\.toolchains\.foojay-resolver-convention"\) version "1\.0\.0"\n'
+              r"\}\n",
           )
-          source, count = pattern.subn("\\n", source, count=1)
+          source, count = pattern.subn("\n", source, count=1)
           if count != 1:
               raise SystemExit("Expected exactly one Foojay toolchain-resolver plugin block.")
           settings.write_text(source, encoding="utf-8")
 
           builds = [Path("nextep-source/app/build.gradle.kts")]
-          build_text = "\\n".join(path.read_text(encoding="utf-8") for path in builds)
+          build_text = "\n".join(path.read_text(encoding="utf-8") for path in builds)
           if "jvmToolchain(" in build_text or "java.toolchain" in build_text:
               raise SystemExit("Project has a declared Java toolchain; keep its resolver enabled.")
           if "JavaVersion.VERSION_17" not in build_text:
