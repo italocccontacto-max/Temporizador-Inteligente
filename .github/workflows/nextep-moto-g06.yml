@@ -489,9 +489,9 @@ jobs:
         run: |
           set -euo pipefail
           cat build-recipe/ci/workbench43-audit-2.3.1.parts/part* | base64 --decode > /tmp/nextep-workbench43-audit.patch.xz
-          echo '69221c53d8b0f08fe7e0c88bd143763e6736ef7b6eb4da8e6165e69172eb867a  /tmp/nextep-workbench43-audit.patch.xz' | sha256sum --check -
+          echo '2f5084b038d68e3921c914f3a5b8ba53fbeb744a595c90a99fa2e58382590f81  /tmp/nextep-workbench43-audit.patch.xz' | sha256sum --check -
           xz --decompress --stdout /tmp/nextep-workbench43-audit.patch.xz > /tmp/nextep-workbench43-audit.patch
-          echo 'c4e9dbf733cc27797d89ec6b0fcc41e3a2e36715bc0d0d618483df4bd02912a5  /tmp/nextep-workbench43-audit.patch' | sha256sum --check -
+          echo '7f22dba60a38041230422527b495c53613db967c70f519cc3d7faa0992e63147  /tmp/nextep-workbench43-audit.patch' | sha256sum --check -
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -512,7 +512,7 @@ jobs:
               "app/src/main/res/values/strings.xml",
               "app/src/main/res/xml/clipboard_file_paths.xml",
               "app/src/test/kotlin/io/github/lujinxin/nextep/config/SharedImageImportPolicyTest.kt",
-              "app/src/test/kotlin/io/github/lujinxin/nextep/workspace/InfiniteCanvasNavigationPolicyTest.kt",
+              "app/src/test/kotlin/io/github/lujinxin/nextep/workspace/InfiniteCanvasGapVisibilityTest.kt",
           }
           paths = [a for a, _ in entries]
           if len(entries) != len(allowed) or any(a != b or a not in allowed for a, b in entries) or set(paths) != allowed:
@@ -657,6 +657,7 @@ jobs:
               raise SystemExit("No JUnit XML reports were produced.")
           required = {
               "InfiniteCanvasNavigationPolicyTest",
+              "InfiniteCanvasGapVisibilityTest",
               "SharedImageImportPolicyTest",
               "WorkspaceSlotsLayoutSpecTest",
           }
