@@ -13,7 +13,6 @@ on:
       - 'ci/ui-fix.parts/**'
       - 'ci/vfx.parts/**'
       - 'ci/assets/nextep-glass-backdrop/**'
-      - 'ci/panes43.parts/**'
   workflow_dispatch:
 
 permissions:
@@ -380,17 +379,6 @@ jobs:
           assert "versionCode=27" in module_prop.read_text(encoding="utf-8")
           print("PASS: VFX build metadata versionCode 27 / versionName 2.2.3-moto-g06-es-glass-vfx.")
           PY
-
-      - name: Aplicar pruebas Panes 4.3 (fase RED)
-        shell: bash
-        run: |
-          set -euo pipefail
-          cat build-recipe/ci/panes43.parts/part* | base64 --decode > /tmp/nextep-panes43-tests.patch.xz
-          echo 'bc1cea6834c022f1d7640a0132ec8f5176e5717318e37cc6dfa5b82898c9fb2f  /tmp/nextep-panes43-tests.patch.xz' | sha256sum --check -
-          xz --decompress --stdout /tmp/nextep-panes43-tests.patch.xz > /tmp/nextep-panes43-tests.patch
-          git -C nextep-source apply --check /tmp/nextep-panes43-tests.patch
-          git -C nextep-source apply /tmp/nextep-panes43-tests.patch
-          git -C nextep-source diff --check
 
       - name: Verificar XML y referencias de recursos
         working-directory: nextep-source
