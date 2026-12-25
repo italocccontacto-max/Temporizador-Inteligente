@@ -524,6 +524,38 @@ jobs:
           git -C nextep-source apply /tmp/nextep-workbench43-audit.patch
           git -C nextep-source diff --check
 
+      - name: Actualizar expectativa de extremo derecho del Infinite Canvas
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("nextep-source/app/src/test/kotlin/io/github/lujinxin/nextep/workspace/InfiniteCanvasNavigationPolicyTest.kt")
+          source = path.read_text(encoding="utf-8")
+          marker = "maxOffsetUsesViewportWidthAndKeepsLastWindowReachable"
+          start = source.find(marker)
+          if start < 0:
+              raise SystemExit("Expected legacy maxOffset regression test was not found.")
+          next_test = source.find("@Test", start + len(marker))
+          end = len(source) if next_test < 0 else next_test
+          block = source[start:end]
+          matches = re.findall(r"(?<![0-9])(?:3_830|3830)f?(?![0-9])", block)
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one obsolete 3830px boundary in the named test; found {matches}")
+          updated, count = re.subn(
+              r"(?<![0-9])(?:3_830|3830)(?P<suffix>f?)(?![0-9])",
+              lambda match: "3_840" + match.group("suffix"),
+              block,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Could not update the legacy canvas boundary assertion.")
+          path.write_text(source[:start] + updated + source[end:], encoding="utf-8")
+          print("PASS: legacy maxOffset expectation now matches the 3840px viewport-complete boundary.")
+          PY
+
       - name: Verificar XML y referencias de recursos
         working-directory: nextep-source
         shell: bash
@@ -581,7 +613,8 @@ jobs:
         run: |
           set -euo pipefail
           test -d app/src/main/kotlin
-          tar -czf /tmp/NeXtep-Moto-G06-Workbench43-source-audit.tar.gz app/src/main/kotlin app/src/main/res app/src/main/AndroidManifest.xml
+          test -d app/src/test/kotlin
+          tar -czf /tmp/NeXtep-Moto-G06-Workbench43-source-audit.tar.gz app/src/main/kotlin app/src/main/res app/src/main/AndroidManifest.xml app/src/test/kotlin
           sha256sum /tmp/NeXtep-Moto-G06-Workbench43-source-audit.tar.gz
 
       - name: Subir fuentes aplicadas para auditoría independiente
@@ -691,6 +724,15 @@ jobs:
         working-directory: nextep-source
         shell: bash
         run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
+
+      - name: Subir informes JUnit cuando existan fallos
+        if: always() && steps.unit_tests.outcome != 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeXtep-2.3.1-JUnit-failure-diagnostics
+          path: nextep-source/app/build/test-results/testDebugUnitTest/TEST-*.xml
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Contabilizar y validar resultados JUnit
         if: steps.unit_tests.outcome == 'success'
