@@ -307,9 +307,9 @@ jobs:
         run: |
           set -euo pipefail
           cat build-recipe/ci/vfx.parts/part* | base64 --decode > /tmp/nextep-glass-vfx.patch.xz
-          echo '8153a826b85475374f71f27c11fa3740217151adb5cd337895393483eda9a8c6  /tmp/nextep-glass-vfx.patch.xz' | sha256sum --check -
+          echo '3eea6232baee08bf84063211fa75b146524784f145aa6f401d663a6563a6ec79  /tmp/nextep-glass-vfx.patch.xz' | sha256sum --check -
           xz --decompress --stdout /tmp/nextep-glass-vfx.patch.xz > /tmp/nextep-glass-vfx.patch
-          echo 'c7fd050f1fce95b88a52c75ee585d1cad919ed8cfeba531b6e26fda429ac2fff  /tmp/nextep-glass-vfx.patch' | sha256sum --check -
+          echo 'ae8f4a7c3005f456601e900aa81a7ca70873a004f4094464235f1e77a033e76f  /tmp/nextep-glass-vfx.patch' | sha256sum --check -
           python3 - <<'PY'
           from pathlib import Path
           import re
