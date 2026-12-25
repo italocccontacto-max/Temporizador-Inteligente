@@ -10,6 +10,7 @@ on:
       - 'ci/spanish.parts/**'
       - 'ci/features.parts/**'
       - 'ci/ui.parts/**'
+      - 'ci/ui-fix.parts/**'
   workflow_dispatch:
 
 permissions:
@@ -250,6 +251,29 @@ jobs:
           git -C nextep-source apply --check /tmp/nextep-glass-ui.patch
           git -C nextep-source apply /tmp/nextep-glass-ui.patch
           git -C nextep-source diff --check
+
+          cat build-recipe/ci/ui-fix.parts/part* | base64 --decode > /tmp/nextep-glass-ui-fix.patch.xz
+          echo 'eae139b7c1ca6bf8274e1c8dc87e0a3e9c90e4e65854d02ba0566bfc93c0b15b  /tmp/nextep-glass-ui-fix.patch.xz' | sha256sum --check -
+          xz --decompress --stdout /tmp/nextep-glass-ui-fix.patch.xz > /tmp/nextep-glass-ui-fix.patch
+          echo '27dfcb12048d9ae34134cc0b825030440f0eab90cdba2055f3f81681336e3bdb  /tmp/nextep-glass-ui-fix.patch' | sha256sum --check -
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          patch = Path("/tmp/nextep-glass-ui-fix.patch").read_text(encoding="utf-8")
+          paths = re.findall(r"^diff --git a/(.+?) b/(.+?)$", patch, re.MULTILINE)
+          expected = "app/src/main/kotlin/io/github/lujinxin/nextep/display/TaskSwitcherView.kt"
+          if paths != [(expected, expected)]:
+              raise SystemExit(f"Unexpected residual-accent patch paths: {paths}")
+          PY
+          git -C nextep-source apply --check /tmp/nextep-glass-ui-fix.patch
+          git -C nextep-source apply /tmp/nextep-glass-ui-fix.patch
+          git -C nextep-source diff --check
+          if grep -nE 'Color\\.argb\\(35, 62, 190, 198\\)|Color\\.rgb\\(80, 216, 224\\)' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/display/TaskSwitcherView.kt; then
+            echo 'Residual cyan drag highlight remains' >&2
+            exit 1
+          fi
+          echo 'PASS: occupied-slot drag highlight now uses the orange glass palette.'
 
           python3 - <<'PY'
           from pathlib import Path
