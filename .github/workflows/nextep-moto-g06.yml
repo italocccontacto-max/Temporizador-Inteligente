@@ -15,6 +15,7 @@ on:
       - 'ci/vfx.parts/**'
       - 'ci/assets/nextep-glass-backdrop/**'
       - 'ci/workbench43.parts/**'
+      - 'ci/workbench43-fix.parts/**'
   workflow_dispatch:
 
 permissions:
@@ -452,6 +453,35 @@ jobs:
           print("PASS: Workbench version metadata is 2.3.0-moto-g06-es-glass-panes43 / versionCode 28.")
           PY
           python3 nextep-source/tools/verify_spanish_localization.py
+
+      - name: Corregir errores detectados por AAPT y Kotlin
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat build-recipe/ci/workbench43-fix.parts/part* | base64 --decode > /tmp/nextep-workbench43-fix.patch.xz
+          echo 'ec131a9bae82a4b6fd361acd6d1a3e34178c03bcd266970bffff6245c11f783d  /tmp/nextep-workbench43-fix.patch.xz' | sha256sum --check -
+          xz --decompress --stdout /tmp/nextep-workbench43-fix.patch.xz > /tmp/nextep-workbench43-fix.patch
+          echo 'a33b204639e43143bb17e6c7373b6f1e1cbd15b0cd55ffe30b84027331a41f88  /tmp/nextep-workbench43-fix.patch' | sha256sum --check -
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          patch = Path("/tmp/nextep-workbench43-fix.patch").read_text(encoding="utf-8")
+          entries = re.findall(r"^diff --git a/(.+?) b/(.+?)$", patch, re.MULTILINE)
+          allowed = {
+              "app/src/main/kotlin/io/github/lujinxin/nextep/display/SlotTaskCoordinator.kt",
+              "app/src/main/kotlin/io/github/lujinxin/nextep/systemui/NeXtepWindowController.kt",
+              "app/src/main/kotlin/io/github/lujinxin/nextep/workspace/InfiniteCanvasNavigationPolicy.kt",
+              "app/src/main/res/values/strings.xml",
+              "app/src/test/kotlin/io/github/lujinxin/nextep/workspace/InfiniteCanvasNavigationPolicyTest.kt",
+          }
+          if len(entries) != len(allowed) or any(a != b or a not in allowed for a, b in entries) or {a for a, _ in entries} != allowed:
+              raise SystemExit("Workbench fix patch paths differ from five-file allowlist")
+          print("PASS: compiler fix is restricted to five Kotlin/XML/test files.")
+          PY
+          git -C nextep-source apply --check /tmp/nextep-workbench43-fix.patch
+          git -C nextep-source apply /tmp/nextep-workbench43-fix.patch
+          git -C nextep-source diff --check
 
       - name: Verificar XML y referencias de recursos
         working-directory: nextep-source
