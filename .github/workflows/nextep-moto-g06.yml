@@ -589,8 +589,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: NeXtep-Moto-G06-Workbench43-source-audit
-          path: /tmp/NeXtep-Moto-G06-Plus-source-audit.tar.gz
-          if-no-files-found: warn
+          path: /tmp/NeXtep-Moto-G06-Workbench43-source-audit.tar.gz
+          if-no-files-found: error
           retention-days: 14
 
       - name: Configurar JDK 21
