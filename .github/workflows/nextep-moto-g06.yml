@@ -1444,9 +1444,10 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/nextep-scene-fix
           cat build-recipe/ci/nextep-scene-fix.part* | tr -d '\n' | base64 --decode > /tmp/nextep-scene-fix.tar.xz
-          echo 'fb188a85e9e8ef3e9e3be5292519d173127f9dee08b3dbfa2c7780917376169f  /tmp/nextep-scene-fix.tar.xz.b64' >/tmp/nextep-scene-fix.sha256.expected
+          echo '6e1985ca8e0adea9efb739bc1b938b2ea491b6bb5ccb20e864877ccc8a3e6f70  -' >/tmp/nextep-scene-fix.sha256.expected
           # Verify the original base64 payload after concatenating its five repository chunks.
           cat build-recipe/ci/nextep-scene-fix.part* | tr -d '\n' | sha256sum --check <(sed 's#  .*#  -#' /tmp/nextep-scene-fix.sha256.expected)
+          echo '8e09789e9e2fdb1bb2ca690089422d5cf7462eb45a7f62b8d2f2e277131084a7  /tmp/nextep-scene-fix.tar.xz' | sha256sum --check -
           tar -xJf /tmp/nextep-scene-fix.tar.xz -C /tmp/nextep-scene-fix
           python3 /tmp/nextep-scene-fix/patch_nextep_hardening.py nextep-source
           python3 /tmp/nextep-scene-fix/patch_nextep_scene_extras.py nextep-source
