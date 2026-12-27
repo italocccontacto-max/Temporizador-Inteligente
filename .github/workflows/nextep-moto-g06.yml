@@ -970,11 +970,13 @@ jobs:
           prop_source = module_prop.read_text(encoding="utf-8")
           for before, after in (
               ("versionCode=31", "versionCode=32"),
-              ("version=2.2.2", "version=2.3.4-moto-g06-es-glass-panes43-202-8"),
+              ("version=2.2.2-moto-g06-es-plus", "version=2.3.4-moto-g06-es-glass-panes43-202-8"),
           ):
               if prop_source.count(before) != 1:
                   raise SystemExit(f"Metadato module.prop inesperado: {before}")
               prop_source = prop_source.replace(before, after, 1)
+          if prop_source.count("version=2.3.4-moto-g06-es-glass-panes43-202-8") != 1 or "moto-g06-es-plus" in prop_source:
+              raise SystemExit("module.prop conserva metadatos de versión antiguos.")
           module_prop.write_text(prop_source, encoding="utf-8")
 
           print("PASS: detección limitada a Moto G06 lagos_g Android 15 con firmware 158-2 o 202-8.")
@@ -1092,6 +1094,8 @@ jobs:
           bt="$ANDROID_HOME/build-tools/36.0.0"
           "$bt/aapt" dump badging "$apk" | tee /tmp/apk-badging.txt
           grep -F "package: name='io.github.lujinxin.nextep' versionCode='32' versionName='2.3.4-moto-g06-es-glass-panes43-202-8'" /tmp/apk-badging.txt
+          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'version=2.3.4-moto-g06-es-glass-panes43-202-8'
+          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'versionCode=32'
           "$bt/aapt" dump resources "$apk" | tee /tmp/apk-resources.txt >/dev/null
           grep -F 'nextep_glass_backdrop' /tmp/apk-resources.txt
           "$bt/zipalign" -c -v 4 "$apk"
