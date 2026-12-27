@@ -1449,6 +1449,28 @@ jobs:
           cat build-recipe/ci/nextep-scene-fix.part* | tr -d '\n' | sha256sum --check <(sed 's#  .*#  -#' /tmp/nextep-scene-fix.sha256.expected)
           echo '8e09789e9e2fdb1bb2ca690089422d5cf7462eb45a7f62b8d2f2e277131084a7  /tmp/nextep-scene-fix.tar.xz' | sha256sum --check -
           tar -xJf /tmp/nextep-scene-fix.tar.xz -C /tmp/nextep-scene-fix
+          # Normalize Kotlin's Optional generic inference before generating app sources.
+          python3 - <<'PY'
+          from pathlib import Path
+          patch_root = Path("/tmp/nextep-scene-fix")
+          scripts = (
+              patch_root / "patch_nextep_hardening.py",
+              patch_root / "patch_nextep_scene_extras.py",
+          )
+          total = 0
+          for script in scripts:
+              source = script.read_text(encoding="utf-8")
+              count = source.count("?.let(Optional::of)")
+              source = source.replace("?.let(Optional::of)", "?.let { Optional.of(it) }")
+              if "Optional::of" in source:
+                  raise SystemExit("Incompatible Optional method reference remains in " + script.name)
+              script.write_text(source, encoding="utf-8")
+              total += count
+              print(script.name + ": normalized " + str(count) + " Optional reference(s)")
+          if total < 1:
+              raise SystemExit("Expected at least one Optional method reference to normalize")
+          print("PASS: Optional lambdas use explicit Kotlin type inference.")
+          PY
           python3 /tmp/nextep-scene-fix/patch_nextep_hardening.py nextep-source
           python3 /tmp/nextep-scene-fix/patch_nextep_scene_extras.py nextep-source
           git -C nextep-source diff --check
