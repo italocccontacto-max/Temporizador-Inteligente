@@ -5,6 +5,7 @@ on:
     branches:
       - build/nextep-moto-g06-20261224
       - feat/nextep-panes-43-workbench
+      - fix/nextep-moto-g06-vvobs35-78-202-8
     paths:
       - '.github/workflows/nextep-moto-g06.yml'
       - 'ci/patch.parts/**'
@@ -831,6 +832,146 @@ jobs:
           git -C nextep-source diff --check
           ! grep -R -n 'glassStrong' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/config/ClipboardHistorySection.kt
 
+
+      - name: Habilitar firmware Moto G06 VVOBS35.78-202-8 y probar la detección
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep")
+          device = root / "device/DeviceCompatibility.kt"
+          source = device.read_text(encoding="utf-8")
+
+          old_prefix = '''    private const val TARGET_FINGERPRINT_PREFIX =
+              "motorola/lagos_g/lagos:15/VVOBS35.78-158-2/"'''
+          new_prefix = '''    private val TARGET_FINGERPRINT_PREFIXES = setOf(
+              "motorola/lagos_g/lagos:15/VVOBS35.78-158-2/",
+              "motorola/lagos_g/lagos:15/VVOBS35.78-202-8/",
+          )'''
+          if source.count(old_prefix) != 1:
+              raise SystemExit("No se encontró exactamente el allow-list anterior 158-2.")
+          source = source.replace(old_prefix, new_prefix, 1)
+
+          old_policy = '''    val isMotoG06Android15: Boolean
+              get() = Build.MANUFACTURER.equals("motorola", ignoreCase = true) &&
+                  Build.DEVICE.equals("lagos", ignoreCase = true) &&
+                  Build.PRODUCT.equals("lagos_g", ignoreCase = true) &&
+                  Build.VERSION.SDK_INT == 35 &&
+                  Build.FINGERPRINT.startsWith(TARGET_FINGERPRINT_PREFIX, ignoreCase = true)'''
+          new_policy = '''    val isMotoG06Android15: Boolean
+              get() = isSupportedMotoG06Android15(
+                  Build.MANUFACTURER,
+                  Build.DEVICE,
+                  Build.PRODUCT,
+                  Build.VERSION.SDK_INT,
+                  Build.FINGERPRINT,
+              )
+
+          internal fun isSupportedMotoG06Android15(
+              manufacturer: String,
+              device: String,
+              product: String,
+              sdkInt: Int,
+              fingerprint: String,
+          ): Boolean =
+              manufacturer.equals("motorola", ignoreCase = true) &&
+                  device.equals("lagos", ignoreCase = true) &&
+                  product.equals("lagos_g", ignoreCase = true) &&
+                  sdkInt == 35 &&
+                  TARGET_FINGERPRINT_PREFIXES.any {
+                      fingerprint.startsWith(it, ignoreCase = true)
+                  }'''
+          if source.count(old_policy) != 1:
+              raise SystemExit("No se encontró exactamente la política de compatibilidad original.")
+          source = source.replace(old_policy, new_policy, 1)
+          device.write_text(source, encoding="utf-8")
+
+          test = Path("nextep-source/app/src/test/kotlin/io/github/lujinxin/nextep/device/DeviceCompatibilityTest.kt")
+          test.parent.mkdir(parents=True, exist_ok=True)
+          if test.exists():
+              raise SystemExit("DeviceCompatibilityTest.kt ya existe; no se sobrescribe.")
+          test.write_text("""package io.github.lujinxin.nextep.device
+
+          import org.junit.Assert.assertFalse
+          import org.junit.Assert.assertTrue
+          import org.junit.Test
+
+          class DeviceCompatibilityTest {
+              @Test fun acceptsTheCurrentMotoG06Firmware2028() {
+                  assertTrue(DeviceCompatibility.isSupportedMotoG06Android15(
+                      "motorola", "lagos", "lagos_g", 35,
+                      "motorola/lagos_g/lagos:15/VVOBS35.78-202-8/15151e:user/release-keys",
+                  ))
+              }
+
+              @Test fun keepsThePreviouslySupportedFirmware1582() {
+                  assertTrue(DeviceCompatibility.isSupportedMotoG06Android15(
+                      "motorola", "lagos", "lagos_g", 35,
+                      "motorola/lagos_g/lagos:15/VVOBS35.78-158-2/a382f3:user/release-keys",
+                  ))
+              }
+
+              @Test fun rejectsAnUnlistedMotoG06Firmware() {
+                  assertFalse(DeviceCompatibility.isSupportedMotoG06Android15(
+                      "motorola", "lagos", "lagos_g", 35,
+                      "motorola/lagos_g/lagos:15/VVOBS35.78-202-5/example:user/release-keys",
+                  ))
+              }
+
+              @Test fun rejectsAnotherDeviceEvenWithTheSameFirmwareText() {
+                  assertFalse(DeviceCompatibility.isSupportedMotoG06Android15(
+                      "motorola", "other", "lagos_g", 35,
+                      "motorola/lagos_g/lagos:15/VVOBS35.78-202-8/15151e:user/release-keys",
+                  ))
+              }
+
+              @Test fun rejectsAnotherProductVariant() {
+                  assertFalse(DeviceCompatibility.isSupportedMotoG06Android15(
+                      "motorola", "lagos", "lagos_ge", 35,
+                      "motorola/lagos_g/lagos:15/VVOBS35.78-202-8/15151e:user/release-keys",
+                  ))
+              }
+
+              @Test fun rejectsA differentAndroidSdk() {
+                  assertFalse(DeviceCompatibility.isSupportedMotoG06Android15(
+                      "motorola", "lagos", "lagos_g", 36,
+                      "motorola/lagos_g/lagos:15/VVOBS35.78-202-8/15151e:user/release-keys",
+                  ))
+              }
+          }
+          """.replace("A differentAndroid", "AdifferentAndroid"), encoding="utf-8")
+
+          gradle = Path("nextep-source/app/build.gradle.kts")
+          gradle_source = gradle.read_text(encoding="utf-8")
+          for before, after in (
+              ("versionCode = 31", "versionCode = 32"),
+              ('versionName = "2.3.3-moto-g06-es-glass-panes43"',
+               'versionName = "2.3.4-moto-g06-es-glass-panes43-202-8"'),
+          ):
+              if gradle_source.count(before) != 1:
+                  raise SystemExit(f"Metadato Gradle inesperado: {before}")
+              gradle_source = gradle_source.replace(before, after, 1)
+          gradle.write_text(gradle_source, encoding="utf-8")
+
+          module_prop = Path("nextep-source/app/src/main/resources/META-INF/xposed/module.prop")
+          prop_source = module_prop.read_text(encoding="utf-8")
+          for before, after in (
+              ("versionCode=31", "versionCode=32"),
+              ("version=2.2.2", "version=2.3.4-moto-g06-es-glass-panes43-202-8"),
+          ):
+              if prop_source.count(before) != 1:
+                  raise SystemExit(f"Metadato module.prop inesperado: {before}")
+              prop_source = prop_source.replace(before, after, 1)
+          module_prop.write_text(prop_source, encoding="utf-8")
+
+          print("PASS: detección limitada a Moto G06 lagos_g Android 15 con firmware 158-2 o 202-8.")
+          print("PASS: pruebas unitarias agregadas para aceptar 202-8 y rechazar otros perfiles.")
+          print("PASS: versión 2.3.4 / versionCode 32.")
+          PY
+          git -C nextep-source diff --check
+
       - name: Empaquetar fuentes aplicadas para auditoría
         if: always()
         working-directory: nextep-source
@@ -923,7 +1064,7 @@ jobs:
         if: steps.unit_tests.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: NeXtep-2.3.3-UnitTestReports
+          name: NeXtep-2.3.4-UnitTestReports
           path: nextep-source/app/build/test-results/testDebugUnitTest/TEST-*.xml
           if-no-files-found: error
           retention-days: 14
@@ -939,7 +1080,7 @@ jobs:
           test -s "$apk"
           bt="$ANDROID_HOME/build-tools/36.0.0"
           "$bt/aapt" dump badging "$apk" | tee /tmp/apk-badging.txt
-          grep -F "package: name='io.github.lujinxin.nextep' versionCode='31' versionName='2.3.3-moto-g06-es-glass-panes43'" /tmp/apk-badging.txt
+          grep -F "package: name='io.github.lujinxin.nextep' versionCode='32' versionName='2.3.4-moto-g06-es-glass-panes43-202-8'" /tmp/apk-badging.txt
           "$bt/aapt" dump resources "$apk" | tee /tmp/apk-resources.txt >/dev/null
           grep -F 'nextep_glass_backdrop' /tmp/apk-resources.txt
           "$bt/zipalign" -c -v 4 "$apk"
@@ -950,7 +1091,7 @@ jobs:
             echo '## NeXtep Moto G06 — Workbench 4.3 auditada + GLASS/VFX'
             echo '- Código upstream: `73b111f01e5556d84a7acbd680081d78bf9b5379`'
             echo '- Paquete: `io.github.lujinxin.nextep`'
-            echo '- Versión: `2.3.3-moto-g06-es-glass-panes43` (versionCode 31)'
+            echo '- Versión: `2.3.4-moto-g06-es-glass-panes43-202-8` (versionCode 32)'
             echo '- Localización: verificador español ejecutado'
             echo '- Interfaz: GLASS compacto, temas claro/oscuro, fondo WebP original y VFX ambientales ligeros'
             echo '- Alcance: GLASS + VFX + Canvas con límites de viewport corregidos + invalidación del Dock tras cambios de escena + miniaturas privadas y cuotas del portapapeles'
@@ -963,7 +1104,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: NeXtep-Moto-G06-Android15-Workbench43-GLASS-UI-POLISH-debug-APK
+          name: NeXtep-Moto-G06-Android15-Workbench43-GLASS-FIRMWARE-202-8-debug-APK
           path: nextep-source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: warn
           retention-days: 14
