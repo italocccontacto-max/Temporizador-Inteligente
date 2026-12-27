@@ -8,6 +8,7 @@ on:
       - fix/nextep-moto-g06-vvobs35-78-202-8
       - fix/nextep-systemui-callback-20261227
       - feat/nextep-source-no-about-20261227
+      - fix/nextep-scenes-protocol-v2.3.5-20261227
     paths:
       - '.github/workflows/nextep-moto-g06.yml'
       - 'ci/patch.parts/**'
@@ -23,6 +24,7 @@ on:
       - 'ci/workbench43-audit-2.3.2.patch.xz.b64'
       - 'ci/workbench43-ui-polish-2.3.3.parts/**'
       - 'ci/workbench43-kotlin-token-fix.patch'
+      - 'ci/nextep-scene-fix.part*'
   workflow_dispatch:
 
 permissions:
@@ -972,12 +974,12 @@ jobs:
           prop_source = module_prop.read_text(encoding="utf-8")
           for before, after in (
               ("versionCode=31", "versionCode=32"),
-              ("version=2.2.2-moto-g06-es-plus", "version=2.3.4-moto-g06-es-glass-panes43-202-8"),
+              ("version=2.2.2-moto-g06-es-plus", "version=2.3.5-moto-g06-es-glass-panes43-202-8"),
           ):
               if prop_source.count(before) != 1:
                   raise SystemExit(f"Metadato module.prop inesperado: {before}")
               prop_source = prop_source.replace(before, after, 1)
-          if prop_source.count("version=2.3.4-moto-g06-es-glass-panes43-202-8") != 1 or "moto-g06-es-plus" in prop_source:
+          if prop_source.count("version=2.3.5-moto-g06-es-glass-panes43-202-8") != 1 or "moto-g06-es-plus" in prop_source:
               raise SystemExit("module.prop conserva metadatos de versión antiguos.")
           module_prop.write_text(prop_source, encoding="utf-8")
 
@@ -1436,6 +1438,26 @@ jobs:
           PY
           git -C nextep-source diff --check
 
+      - name: Aplicar protocolo de escenas robusto y correcciones de auditoría
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/nextep-scene-fix
+          cat build-recipe/ci/nextep-scene-fix.part* | tr -d '\n' | base64 --decode > /tmp/nextep-scene-fix.tar.xz
+          echo 'fb188a85e9e8ef3e9e3be5292519d173127f9dee08b3dbfa2c7780917376169f  /tmp/nextep-scene-fix.tar.xz.b64' >/tmp/nextep-scene-fix.sha256.expected
+          # Verify the original base64 payload after concatenating its five repository chunks.
+          cat build-recipe/ci/nextep-scene-fix.part* | tr -d '\n' | sha256sum --check <(sed 's#  .*#  -#' /tmp/nextep-scene-fix.sha256.expected)
+          tar -xJf /tmp/nextep-scene-fix.tar.xz -C /tmp/nextep-scene-fix
+          python3 /tmp/nextep-scene-fix/patch_nextep_hardening.py nextep-source
+          python3 /tmp/nextep-scene-fix/patch_nextep_scene_extras.py nextep-source
+          git -C nextep-source diff --check
+          grep -F 'versionCode = 33' nextep-source/app/build.gradle.kts
+          grep -F 'versionName = "2.3.5-moto-g06-es-glass-panes43-202-8"' nextep-source/app/build.gradle.kts
+          grep -Fx 'versionCode=33' nextep-source/app/src/main/resources/META-INF/xposed/module.prop
+          grep -Fx 'version=2.3.5-moto-g06-es-glass-panes43-202-8' nextep-source/app/src/main/resources/META-INF/xposed/module.prop
+          grep -Fx 'staticScope=false' nextep-source/app/src/main/resources/META-INF/xposed/module.prop
+          diff -u <(printf 'com.android.systemui\nandroid\nsystem\ncom.motorola.launcher3\n') nextep-source/app/src/main/resources/META-INF/xposed/scope.list
+
       - name: Empaquetar el proyecto completo con fuentes y recursos (sin Acerca de)
         shell: bash
         working-directory: nextep-source
@@ -1596,7 +1618,7 @@ jobs:
         if: steps.unit_tests.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: NeXtep-2.3.4-UnitTestReports
+          name: NeXtep-2.3.5-UnitTestReports
           path: nextep-source/app/build/test-results/testDebugUnitTest/TEST-*.xml
           if-no-files-found: error
           retention-days: 14
@@ -1612,9 +1634,9 @@ jobs:
           test -s "$apk"
           bt="$ANDROID_HOME/build-tools/36.0.0"
           "$bt/aapt" dump badging "$apk" | tee /tmp/apk-badging.txt
-          grep -F "package: name='io.github.lujinxin.nextep' versionCode='32' versionName='2.3.4-moto-g06-es-glass-panes43-202-8'" /tmp/apk-badging.txt
-          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'version=2.3.4-moto-g06-es-glass-panes43-202-8'
-          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'versionCode=32'
+          grep -F "package: name='io.github.lujinxin.nextep' versionCode='33' versionName='2.3.5-moto-g06-es-glass-panes43-202-8'" /tmp/apk-badging.txt
+          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'version=2.3.5-moto-g06-es-glass-panes43-202-8'
+          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'versionCode=33'
           "$bt/aapt" dump resources "$apk" | tee /tmp/apk-resources.txt >/dev/null
           grep -F 'nextep_glass_backdrop' /tmp/apk-resources.txt
           "$bt/zipalign" -c -v 4 "$apk"
@@ -1622,10 +1644,10 @@ jobs:
           sha256sum "$apk" | tee /tmp/apk-sha256.txt
           stat -c 'Tamaño del APK: %s bytes' "$apk" | tee /tmp/apk-size.txt
           {
-            echo '## NeXtep Moto G06 — Workbench 4.3 auditada + GLASS/VFX'
+            echo '## NeXtep Moto G06 — 2.3.5 con protocolo de escenas + Workbench 4.3 + GLASS/VFX'
             echo '- Código upstream: `73b111f01e5556d84a7acbd680081d78bf9b5379`'
             echo '- Paquete: `io.github.lujinxin.nextep`'
-            echo '- Versión: `2.3.4-moto-g06-es-glass-panes43-202-8` (versionCode 32)'
+            echo '- Versión: `2.3.5-moto-g06-es-glass-panes43-202-8` (versionCode 33)'
             echo '- Localización: verificador español ejecutado'
             echo '- Interfaz: GLASS compacto, temas claro/oscuro, fondo WebP original y VFX ambientales ligeros'
             echo '- Alcance: GLASS + VFX + Canvas con límites de viewport corregidos + invalidación del Dock tras cambios de escena + miniaturas privadas y cuotas del portapapeles'
