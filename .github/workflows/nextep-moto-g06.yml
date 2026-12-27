@@ -1019,7 +1019,7 @@ jobs:
               1,
           )
 
-          old_loaded_line = '        NeXtepLog.info("module", "NeXtepHookEntry loaded; systemServer=\${param.isSystemServer}")'
+          old_loaded_line = '        NeXtepLog.info("module", "NeXtepHookEntry loaded; systemServer=${param.isSystemServer}")'
           new_loaded_lines = '''        val processName = Application.getProcessName()
                   NeXtepLog.info(
                       "module",
