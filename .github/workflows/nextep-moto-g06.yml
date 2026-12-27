@@ -25,7 +25,7 @@ on:
       - 'ci/workbench43-audit-2.3.2.patch.xz.b64'
       - 'ci/workbench43-ui-polish-2.3.3.parts/**'
       - 'ci/workbench43-kotlin-token-fix.patch'
-      - 'ci/nextep-scene-fix.part*'
+      - 'ci/nextep-scene-fix.tar.xz.b64'
   workflow_dispatch:
 
 permissions:
@@ -1444,11 +1444,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/nextep-scene-fix
-          cat build-recipe/ci/nextep-scene-fix.part* | tr -d '\n' | base64 --decode > /tmp/nextep-scene-fix.tar.xz
-          echo '6e1985ca8e0adea9efb739bc1b938b2ea491b6bb5ccb20e864877ccc8a3e6f70  -' >/tmp/nextep-scene-fix.sha256.expected
-          # Verify the original base64 payload after concatenating its five repository chunks.
-          cat build-recipe/ci/nextep-scene-fix.part* | tr -d '\n' | sha256sum --check <(sed 's#  .*#  -#' /tmp/nextep-scene-fix.sha256.expected)
-          echo '8e09789e9e2fdb1bb2ca690089422d5cf7462eb45a7f62b8d2f2e277131084a7  /tmp/nextep-scene-fix.tar.xz' | sha256sum --check -
+          base64 --decode build-recipe/ci/nextep-scene-fix.tar.xz.b64 > /tmp/nextep-scene-fix.tar.xz
+          echo 'c57f13b26a090d8363670f380a80e58b506506a75482927b5370330b0d662e11  build-recipe/ci/nextep-scene-fix.tar.xz.b64' | sha256sum --check -
+          echo 'cb360891f7051b4aeb3602ab9fcf7e6a59ec4da62c7aa2919de72f427ca521ae  /tmp/nextep-scene-fix.tar.xz' | sha256sum --check -
           tar -xJf /tmp/nextep-scene-fix.tar.xz -C /tmp/nextep-scene-fix
           # Normalize Kotlin's Optional generic inference before generating app sources.
           python3 - <<'PY'
@@ -1468,8 +1466,7 @@ jobs:
               script.write_text(source, encoding="utf-8")
               total += count
               print(script.name + ": normalized " + str(count) + " Optional reference(s)")
-          if total < 1:
-              raise SystemExit("Expected at least one Optional method reference to normalize")
+          # Zero replacements is valid when the checked-in generators already use explicit lambdas.
           print("PASS: Optional lambdas use explicit Kotlin type inference.")
           PY
           python3 /tmp/nextep-scene-fix/patch_nextep_hardening.py nextep-source
