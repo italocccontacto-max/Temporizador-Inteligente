@@ -1114,10 +1114,9 @@ jobs:
           # B. Señalar principio y final del intento de instalación de hooks.
           hook = root / "systemui/SystemUiHook.kt"
           source = hook.read_text(encoding="utf-8")
-          import_anchor = "import android.app.Instrumentation\n"
+          import_anchor = "import android.app.Application\n"
           if source.count(import_anchor) != 1:
-              raise SystemExit("SystemUiHook Instrumentation import anchor changed")
-          source = source.replace(import_anchor, "import android.app.Application\n" + import_anchor, 1)
+              raise SystemExit("SystemUiHook Application import anchor changed")
           function_anchor = "    fun install(module: XposedModule, classLoader: ClassLoader) {\n"
           if source.count(function_anchor) != 1:
               raise SystemExit("SystemUiHook.install anchor changed")
