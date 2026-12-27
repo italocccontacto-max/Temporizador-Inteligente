@@ -844,45 +844,53 @@ jobs:
           device = root / "device/DeviceCompatibility.kt"
           source = device.read_text(encoding="utf-8")
 
-          old_prefix = '''    private const val TARGET_FINGERPRINT_PREFIX =
-              "motorola/lagos_g/lagos:15/VVOBS35.78-158-2/"'''
-          new_prefix = '''    private val TARGET_FINGERPRINT_PREFIXES = setOf(
-              "motorola/lagos_g/lagos:15/VVOBS35.78-158-2/",
-              "motorola/lagos_g/lagos:15/VVOBS35.78-202-8/",
-          )'''
+          old_prefix = "\n".join([
+              "    private const val TARGET_FINGERPRINT_PREFIX =",
+              '        "motorola/lagos_g/lagos:15/VVOBS35.78-158-2/"',
+          ])
+          new_prefix = "\n".join([
+              "    private val TARGET_FINGERPRINT_PREFIXES = setOf(",
+              '        "motorola/lagos_g/lagos:15/VVOBS35.78-158-2/",',
+              '        "motorola/lagos_g/lagos:15/VVOBS35.78-202-8/",',
+              "    )",
+          ])
           if source.count(old_prefix) != 1:
               raise SystemExit("No se encontró exactamente el allow-list anterior 158-2.")
           source = source.replace(old_prefix, new_prefix, 1)
 
-          old_policy = '''    val isMotoG06Android15: Boolean
-              get() = Build.MANUFACTURER.equals("motorola", ignoreCase = true) &&
-                  Build.DEVICE.equals("lagos", ignoreCase = true) &&
-                  Build.PRODUCT.equals("lagos_g", ignoreCase = true) &&
-                  Build.VERSION.SDK_INT == 35 &&
-                  Build.FINGERPRINT.startsWith(TARGET_FINGERPRINT_PREFIX, ignoreCase = true)'''
-          new_policy = '''    val isMotoG06Android15: Boolean
-              get() = isSupportedMotoG06Android15(
-                  Build.MANUFACTURER,
-                  Build.DEVICE,
-                  Build.PRODUCT,
-                  Build.VERSION.SDK_INT,
-                  Build.FINGERPRINT,
-              )
-
-          internal fun isSupportedMotoG06Android15(
-              manufacturer: String,
-              device: String,
-              product: String,
-              sdkInt: Int,
-              fingerprint: String,
-          ): Boolean =
-              manufacturer.equals("motorola", ignoreCase = true) &&
-                  device.equals("lagos", ignoreCase = true) &&
-                  product.equals("lagos_g", ignoreCase = true) &&
-                  sdkInt == 35 &&
-                  TARGET_FINGERPRINT_PREFIXES.any {
-                      fingerprint.startsWith(it, ignoreCase = true)
-                  }'''
+          old_policy = "\n".join([
+              "    val isMotoG06Android15: Boolean",
+              "        get() = Build.MANUFACTURER.equals(\"motorola\", ignoreCase = true) &&",
+              "            Build.DEVICE.equals(\"lagos\", ignoreCase = true) &&",
+              "            Build.PRODUCT.equals(\"lagos_g\", ignoreCase = true) &&",
+              "            Build.VERSION.SDK_INT == 35 &&",
+              "            Build.FINGERPRINT.startsWith(TARGET_FINGERPRINT_PREFIX, ignoreCase = true)",
+          ])
+          new_policy = "\n".join([
+              "    val isMotoG06Android15: Boolean",
+              "        get() = isSupportedMotoG06Android15(",
+              "            Build.MANUFACTURER,",
+              "            Build.DEVICE,",
+              "            Build.PRODUCT,",
+              "            Build.VERSION.SDK_INT,",
+              "            Build.FINGERPRINT,",
+              "        )",
+              "",
+              "    internal fun isSupportedMotoG06Android15(",
+              "        manufacturer: String,",
+              "        device: String,",
+              "        product: String,",
+              "        sdkInt: Int,",
+              "        fingerprint: String,",
+              "    ): Boolean =",
+              '        manufacturer.equals("motorola", ignoreCase = true) &&',
+              '            device.equals("lagos", ignoreCase = true) &&',
+              '            product.equals("lagos_g", ignoreCase = true) &&',
+              "            sdkInt == 35 &&",
+              "            TARGET_FINGERPRINT_PREFIXES.any {",
+              "                fingerprint.startsWith(it, ignoreCase = true)",
+              "            }",
+          ])
           if source.count(old_policy) != 1:
               raise SystemExit("No se encontró exactamente la política de compatibilidad original.")
           source = source.replace(old_policy, new_policy, 1)
@@ -890,58 +898,61 @@ jobs:
 
           test = Path("nextep-source/app/src/test/kotlin/io/github/lujinxin/nextep/device/DeviceCompatibilityTest.kt")
           test.parent.mkdir(parents=True, exist_ok=True)
+          test_lines = [
+              "package io.github.lujinxin.nextep.device",
+              "",
+              "import org.junit.Assert.assertFalse",
+              "import org.junit.Assert.assertTrue",
+              "import org.junit.Test",
+              "",
+              "class DeviceCompatibilityTest {",
+              "    @Test fun acceptsTheCurrentMotoG06Firmware2028() {",
+              "        assertTrue(DeviceCompatibility.isSupportedMotoG06Android15(",
+              '            "motorola", "lagos", "lagos_g", 35,',
+              '            "motorola/lagos_g/lagos:15/VVOBS35.78-202-8/15151e:user/release-keys",',
+              "        ))",
+              "    }",
+              "",
+              "    @Test fun keepsThePreviouslySupportedFirmware1582() {",
+              "        assertTrue(DeviceCompatibility.isSupportedMotoG06Android15(",
+              '            "motorola", "lagos", "lagos_g", 35,',
+              '            "motorola/lagos_g/lagos:15/VVOBS35.78-158-2/a382f3:user/release-keys",',
+              "        ))",
+              "    }",
+              "",
+              "    @Test fun rejectsAnUnlistedMotoG06Firmware() {",
+              "        assertFalse(DeviceCompatibility.isSupportedMotoG06Android15(",
+              '            "motorola", "lagos", "lagos_g", 35,',
+              '            "motorola/lagos_g/lagos:15/VVOBS35.78-202-5/example:user/release-keys",',
+              "        ))",
+              "    }",
+              "",
+              "    @Test fun rejectsAnotherDevice() {",
+              "        assertFalse(DeviceCompatibility.isSupportedMotoG06Android15(",
+              '            "motorola", "other", "lagos_g", 35,',
+              '            "motorola/lagos_g/lagos:15/VVOBS35.78-202-8/15151e:user/release-keys",',
+              "        ))",
+              "    }",
+              "",
+              "    @Test fun rejectsAnotherProductVariant() {",
+              "        assertFalse(DeviceCompatibility.isSupportedMotoG06Android15(",
+              '            "motorola", "lagos", "lagos_ge", 35,',
+              '            "motorola/lagos_g/lagos:15/VVOBS35.78-202-8/15151e:user/release-keys",',
+              "        ))",
+              "    }",
+              "",
+              "    @Test fun rejectsAnotherAndroidSdk() {",
+              "        assertFalse(DeviceCompatibility.isSupportedMotoG06Android15(",
+              '            "motorola", "lagos", "lagos_g", 36,',
+              '            "motorola/lagos_g/lagos:15/VVOBS35.78-202-8/15151e:user/release-keys",',
+              "        ))",
+              "    }",
+              "}",
+              "",
+          ]
           if test.exists():
               raise SystemExit("DeviceCompatibilityTest.kt ya existe; no se sobrescribe.")
-          test.write_text("""package io.github.lujinxin.nextep.device
-
-          import org.junit.Assert.assertFalse
-          import org.junit.Assert.assertTrue
-          import org.junit.Test
-
-          class DeviceCompatibilityTest {
-              @Test fun acceptsTheCurrentMotoG06Firmware2028() {
-                  assertTrue(DeviceCompatibility.isSupportedMotoG06Android15(
-                      "motorola", "lagos", "lagos_g", 35,
-                      "motorola/lagos_g/lagos:15/VVOBS35.78-202-8/15151e:user/release-keys",
-                  ))
-              }
-
-              @Test fun keepsThePreviouslySupportedFirmware1582() {
-                  assertTrue(DeviceCompatibility.isSupportedMotoG06Android15(
-                      "motorola", "lagos", "lagos_g", 35,
-                      "motorola/lagos_g/lagos:15/VVOBS35.78-158-2/a382f3:user/release-keys",
-                  ))
-              }
-
-              @Test fun rejectsAnUnlistedMotoG06Firmware() {
-                  assertFalse(DeviceCompatibility.isSupportedMotoG06Android15(
-                      "motorola", "lagos", "lagos_g", 35,
-                      "motorola/lagos_g/lagos:15/VVOBS35.78-202-5/example:user/release-keys",
-                  ))
-              }
-
-              @Test fun rejectsAnotherDeviceEvenWithTheSameFirmwareText() {
-                  assertFalse(DeviceCompatibility.isSupportedMotoG06Android15(
-                      "motorola", "other", "lagos_g", 35,
-                      "motorola/lagos_g/lagos:15/VVOBS35.78-202-8/15151e:user/release-keys",
-                  ))
-              }
-
-              @Test fun rejectsAnotherProductVariant() {
-                  assertFalse(DeviceCompatibility.isSupportedMotoG06Android15(
-                      "motorola", "lagos", "lagos_ge", 35,
-                      "motorola/lagos_g/lagos:15/VVOBS35.78-202-8/15151e:user/release-keys",
-                  ))
-              }
-
-              @Test fun rejectsA differentAndroidSdk() {
-                  assertFalse(DeviceCompatibility.isSupportedMotoG06Android15(
-                      "motorola", "lagos", "lagos_g", 36,
-                      "motorola/lagos_g/lagos:15/VVOBS35.78-202-8/15151e:user/release-keys",
-                  ))
-              }
-          }
-          """.replace("A differentAndroid", "AdifferentAndroid"), encoding="utf-8")
+          test.write_text("\n".join(test_lines), encoding="utf-8")
 
           gradle = Path("nextep-source/app/build.gradle.kts")
           gradle_source = gradle.read_text(encoding="utf-8")
@@ -967,7 +978,7 @@ jobs:
           module_prop.write_text(prop_source, encoding="utf-8")
 
           print("PASS: detección limitada a Moto G06 lagos_g Android 15 con firmware 158-2 o 202-8.")
-          print("PASS: pruebas unitarias agregadas para aceptar 202-8 y rechazar otros perfiles.")
+          print("PASS: pruebas unitarias para aceptar 202-8 y rechazar otros perfiles.")
           print("PASS: versión 2.3.4 / versionCode 32.")
           PY
           git -C nextep-source diff --check
