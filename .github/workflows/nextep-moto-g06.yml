@@ -7,6 +7,7 @@ on:
       - feat/nextep-panes-43-workbench
       - fix/nextep-moto-g06-vvobs35-78-202-8
       - fix/nextep-systemui-callback-20261227
+      - feat/nextep-source-no-about-20261227
     paths:
       - '.github/workflows/nextep-moto-g06.yml'
       - 'ci/patch.parts/**'
@@ -1278,6 +1279,230 @@ jobs:
           PY
           git -C nextep-source diff --check
 
+
+      - name: Eliminar la pantalla Acerca de y conservar el comprobador de actualizaciones
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import xml.etree.ElementTree as ET
+
+          root = Path("nextep-source/app/src/main")
+          kotlin = root / "kotlin/io/github/lujinxin/nextep/config"
+
+          # Remove only the About destination from the two-page settings flow.
+          main_activity = kotlin / "MainActivity.kt"
+          source = main_activity.read_text(encoding="utf-8")
+          page_line = "            R.id.about_scroll to AboutScreen.create(this),\n"
+          if source.count(page_line) != 1:
+              raise SystemExit("MainActivity About page anchor changed")
+          main_activity.write_text(source.replace(page_line, "", 1), encoding="utf-8")
+
+          bottom_nav = kotlin / "GlassBottomNavigation.kt"
+          source = bottom_nav.read_text(encoding="utf-8")
+          tab_line = "        NavigationTab(context, R.string.navigation_about, R.drawable.ic_navigation_about),\n"
+          if source.count(tab_line) != 1:
+              raise SystemExit("GlassBottomNavigation About tab anchor changed")
+          bottom_nav.write_text(source.replace(tab_line, "", 1), encoding="utf-8")
+
+          # Keep the existing updater fully functional, but place it in Advanced.
+          advanced = kotlin / "AdvancedScreen.kt"
+          source = advanced.read_text(encoding="utf-8")
+          advanced_tail = '''            ).forEachIndexed { index, step ->
+                          addView(paragraph("@INDEX_EXPR@"),
+                              LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+                      }
+                  }'''
+          advanced_tail = advanced_tail.replace(
+              "@INDEX_EXPR@",
+              "$" + "{index + 1}. " + "$" + "{activity.getString(step)}",
+          )
+          advanced_tail_with_updates = '''            ).forEachIndexed { index, step ->
+                          addView(paragraph("@INDEX_EXPR@"),
+                              LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+                      }
+                      // Preserve update checking and release/source links after removing the About page.
+                      addView(
+                          UpdateSection.create(activity),
+                          LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(28) },
+                      )
+                  }'''
+          advanced_tail_with_updates = advanced_tail_with_updates.replace(
+              "@INDEX_EXPR@",
+              "$" + "{index + 1}. " + "$" + "{activity.getString(step)}",
+          )
+          if source.count(advanced_tail) != 1:
+              raise SystemExit("AdvancedScreen end-of-content anchor changed")
+          advanced.write_text(source.replace(advanced_tail, advanced_tail_with_updates, 1), encoding="utf-8")
+
+          # Delete the screen and the acknowledgements content that existed only inside it.
+          delete_paths = [
+              kotlin / "AboutScreen.kt",
+              kotlin / "AcknowledgementsSection.kt",
+              root / "res/drawable/ic_navigation_about.xml",
+              root / "res/values/acknowledgements.xml",
+          ]
+          for path in delete_paths:
+              if not path.is_file():
+                  raise SystemExit("Expected About-only file is missing: " + str(path))
+              path.unlink()
+
+          # Remove the obsolete page ID.
+          nav_ids = root / "res/values/navigation_ids.xml"
+          source = nav_ids.read_text(encoding="utf-8")
+          about_id = '    <item name="about_scroll" type="id" />\n'
+          if source.count(about_id) != 1:
+              raise SystemExit("about_scroll resource anchor changed")
+          nav_ids.write_text(source.replace(about_id, "", 1), encoding="utf-8")
+
+          # Remove only resources belonging to the removed About page, in every locale.
+          about_string_names = (
+              "navigation_about",
+              "app_icon_description",
+              "about_tagline",
+              "about_tribute",
+              "about_windows_title",
+              "about_features",
+              "about_compatibility",
+              "about_credits",
+              "acknowledgements_title",
+              "acknowledgements_summary",
+          )
+          string_files = sorted((root / "res").glob("values*/strings.xml"))
+          if not string_files:
+              raise SystemExit("No localized strings.xml files found")
+          removed_counts = {}
+          for path in string_files:
+              source = path.read_text(encoding="utf-8")
+              for name in about_string_names:
+                  pattern = re.compile(
+                      r'(?ms)^[ \t]*<string[ \t]+name="' + re.escape(name) +
+                      r'"[^>]*>.*?</string>[ \t]*\n'
+                  )
+                  source, count = pattern.subn("", source)
+                  if count:
+                      removed_counts[name] = removed_counts.get(name, 0) + count
+              ET.fromstring(source)
+              path.write_text(source, encoding="utf-8")
+
+          # No dangling resource or class references may remain.
+          all_kotlin = "\n".join(p.read_text(encoding="utf-8") for p in (root / "kotlin").rglob("*.kt"))
+          all_resources = "\n".join(
+              p.read_text(encoding="utf-8")
+              for p in (root / "res").rglob("*")
+              if p.is_file() and p.suffix in {".xml", ".kt"}
+          )
+          forbidden = (
+              "AboutScreen",
+              "about_scroll",
+              "navigation_about",
+              "ic_navigation_about",
+              "AcknowledgementsSection",
+              "acknowledgement_names",
+              "acknowledgements_title",
+              "acknowledgements_summary",
+              "about_tagline",
+              "about_tribute",
+              "about_windows_title",
+              "about_features",
+              "about_compatibility",
+              "about_credits",
+          )
+          combined = all_kotlin + "\n" + all_resources
+          leftovers = [token for token in forbidden if token in combined]
+          if leftovers:
+              raise SystemExit("About screen references remain: " + ", ".join(leftovers))
+
+          if "UpdateSection.create(activity)" not in (kotlin / "AdvancedScreen.kt").read_text(encoding="utf-8"):
+              raise SystemExit("UpdateSection was not preserved in AdvancedScreen")
+          if not (kotlin / "UpdateSection.kt").is_file() or not (kotlin / "UpdateChecker.kt").is_file():
+              raise SystemExit("Update implementation was removed")
+          main_source = main_activity.read_text(encoding="utf-8")
+          nav_source = bottom_nav.read_text(encoding="utf-8")
+          if "R.id.settings_scroll to SettingsScreen.create" not in main_source:
+              raise SystemExit("Settings page was modified unexpectedly")
+          if "R.id.advanced_scroll to AdvancedScreen.create" not in main_source:
+              raise SystemExit("Advanced page was modified unexpectedly")
+          if nav_source.count("NavigationTab(context,") != 2:
+              raise SystemExit("Bottom navigation must contain exactly Settings and Advanced")
+
+          print("PASS: se eliminaron solo la página y la pestaña Acerca de.")
+          print("PASS: Ajustes y Avanzado permanecen en el mismo orden.")
+          print("PASS: el actualizador, comprobación de versiones, enlaces de releases y código fuente siguen disponibles en Avanzado.")
+          print("PASS: archivos y recursos exclusivos de Acerca de retirados de todas las traducciones.")
+          print("Localization resources updated:", removed_counts)
+          PY
+          git -C nextep-source diff --check
+
+      - name: Empaquetar el proyecto completo con fuentes y recursos (sin Acerca de)
+        shell: bash
+        working-directory: nextep-source
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          import hashlib
+
+          root = Path(".")
+          destination = Path("/tmp/NeXtep-Moto-G06-Fuentes-Completas-Sin-Acerca-de.zip")
+          excluded_dirs = {".git", ".gradle", ".kotlin", "build", ".idea"}
+          excluded_files = {"local.properties"}
+          included = []
+          with ZipFile(destination, "w", compression=ZIP_DEFLATED, compresslevel=6) as archive:
+              for path in sorted(root.rglob("*")):
+                  if not path.is_file():
+                      continue
+                  relative = path.relative_to(root)
+                  if any(part in excluded_dirs for part in relative.parts):
+                      continue
+                  if path.name in excluded_files:
+                      continue
+                  if any(part == "build" for part in relative.parts):
+                      continue
+                  archive.write(path, relative.as_posix())
+                  included.append(relative.as_posix())
+          if not included:
+              raise SystemExit("The source archive is empty")
+          with ZipFile(destination) as archive:
+              bad = archive.testzip()
+              if bad:
+                  raise SystemExit("Corrupt ZIP member: " + bad)
+              names = set(archive.namelist())
+              required = {
+                  "settings.gradle.kts",
+                  "build.gradle.kts",
+                  "gradle.properties",
+                  "gradlew",
+                  "gradlew.bat",
+                  "gradle/wrapper/gradle-wrapper.jar",
+                  "gradle/wrapper/gradle-wrapper.properties",
+                  "app/build.gradle.kts",
+                  "app/src/main/AndroidManifest.xml",
+                  "app/src/main/kotlin/io/github/lujinxin/nextep/config/MainActivity.kt",
+                  "app/src/main/kotlin/io/github/lujinxin/nextep/config/AdvancedScreen.kt",
+                  "app/src/test/kotlin",
+                  "LICENSE",
+                  "README_MOTO_G06.md",
+              }
+              missing = sorted(item for item in required if item not in names and not any(n.startswith(item + "/") for n in names))
+              if missing:
+                  raise SystemExit("Full project archive missing required files: " + ", ".join(missing))
+          digest = hashlib.sha256(destination.read_bytes()).hexdigest()
+          print(f"PASS: {len(included)} project files packaged; ZIP integrity OK.")
+          print(f"SHA-256: {digest}")
+          print(f"ZIP bytes: {destination.stat().st_size}")
+          PY
+
+      - name: Subir ZIP de fuentes completas sin Acerca de
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeXtep-Moto-G06-Fuentes-Completas-Sin-Acerca-de
+          path: /tmp/NeXtep-Moto-G06-Fuentes-Completas-Sin-Acerca-de.zip
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Empaquetar fuentes aplicadas para auditoría
         if: always()
