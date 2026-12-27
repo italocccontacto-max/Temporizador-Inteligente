@@ -986,7 +986,7 @@ jobs:
           PY
           git -C nextep-source diff --check
 
-      - name: Corregir callback de SystemUI y auditar la cadena de control
+      - name: Corregir callback secundario de SystemUI y auditar control
         shell: bash
         run: |
           set -euo pipefail
@@ -995,7 +995,8 @@ jobs:
 
           root = Path("nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep")
 
-          # A. Loguear cada callback y gestionar SystemUI antes de isFirstPackage.
+          # A. Parchear el NeXtepHookEntry DESPUÉS de la adaptación Motorola.
+          # Mantiene el filtro exacto de dispositivo, emergency-disable y launcher Motorola.
           entry = root / "xposed/NeXtepHookEntry.kt"
           source = entry.read_text(encoding="utf-8")
           for before, after in [
@@ -1007,7 +1008,7 @@ jobs:
                "import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam\nimport java.util.concurrent.atomic.AtomicBoolean\n"),
           ]:
               if source.count(before) != 1:
-                  raise SystemExit(f"NeXtepHookEntry import anchor changed: {before!r}")
+                  raise SystemExit("NeXtepHookEntry import anchor changed: " + repr(before))
               source = source.replace(before, after, 1)
 
           class_anchor = "class NeXtepHookEntry : XposedModule() {\n"
@@ -1019,16 +1020,15 @@ jobs:
               1,
           )
 
-          old_loaded_line = '        NeXtepLog.info("module", "NeXtepHookEntry loaded; systemServer=${param.isSystemServer}")'
-          new_loaded_lines = '''        val processName = Application.getProcessName()
-                  NeXtepLog.info(
-                      "module",
-                      "NeXtepHookEntry loaded; systemServer=" + param.isSystemServer +
-                          " process=" + processName + " pid=" + Process.myPid(),
-                  )'''
-          if source.count(old_loaded_line) != 1:
-              raise SystemExit("NeXtepHookEntry onModuleLoaded log anchor changed")
-          source = source.replace(old_loaded_line, new_loaded_lines, 1)
+          module_loaded_anchor = "        super.onModuleLoaded(param)\n"
+          if source.count(module_loaded_anchor) != 1:
+              raise SystemExit("NeXtepHookEntry onModuleLoaded anchor changed")
+          source = source.replace(
+              module_loaded_anchor,
+              module_loaded_anchor +
+                  '        NeXtepLog.info("module_process", "Module load callback process=" + Application.getProcessName() + " pid=" + Process.myPid())\n',
+              1,
+          )
 
           method_start = source.index("    override fun onPackageLoaded(param: PackageLoadedParam) {")
           method_end = source.rfind("\n}")
@@ -1043,48 +1043,50 @@ jobs:
                           " first=" + param.isFirstPackage + " pid=" + Process.myPid(),
                   )
 
-                  val isSystemUiProcess =
-                      processName == TriggerBroadcastContract.SYSTEM_UI_PACKAGE ||
-                          processName.startsWith(TriggerBroadcastContract.SYSTEM_UI_PACKAGE + ":")
-                  if (packageName == TriggerBroadcastContract.SYSTEM_UI_PACKAGE || isSystemUiProcess) {
+                  // IMPORTANT: SystemUI is handled before isFirstPackage. It may be a
+                  // secondary package callback in a process with a shared primary package.
+                  if (packageName == TriggerBroadcastContract.SYSTEM_UI_PACKAGE) {
+                      if (!DeviceCompatibility.isMotoG06Android15) {
+                          NeXtepLog.warn(
+                              "systemui_dispatch",
+                              "SystemUI hooks skipped: Moto G06 Android 15 device profile did not match",
+                          )
+                          return
+                      }
                       if (EmergencyDisable.isRequested() || !FeatureGate.SYSTEM_UI.defaultEnabled) {
                           NeXtepLog.warn(
                               "systemui_dispatch",
-                              "SystemUI hook skipped by safety gate package=" + packageName + " process=" + processName,
+                              "SystemUI hooks skipped by emergency-disable or feature gate",
                           )
                           return
                       }
                       if (!systemUiInstallAttempted.compareAndSet(false, true)) {
                           NeXtepLog.info(
                               "systemui_dispatch",
-                              "SystemUI hook already attempted package=" + packageName + " process=" + processName,
+                              "SystemUI install already attempted process=" + processName,
                           )
                           return
                       }
+
                       NeXtepLog.info(
                           "systemui_dispatch",
-                          "Installing SystemUI hooks package=" + packageName + " process=" + processName +
-                              " first=" + param.isFirstPackage,
+                          "Dispatching SystemUI hooks process=" + processName +
+                              " first=" + param.isFirstPackage + " pid=" + Process.myPid(),
                       )
-                      runCatching {
+                      HookGuard.run("systemui_task_surface_init") {
                           TaskSurfaceCompat.initialize(param.defaultClassLoader)
-                          SystemUiHook.install(this, param.defaultClassLoader)
-                      }.onSuccess {
-                          NeXtepLog.info(
-                              "systemui_dispatch",
-                              "SystemUI hook installation call completed process=" + processName,
-                          )
-                      }.onFailure { error ->
-                          systemUiInstallAttempted.set(false)
-                          NeXtepLog.error(
-                              "systemui_dispatch",
-                              "SystemUI hook installation call failed process=" + processName,
-                              error,
-                          )
                       }
+                      HookGuard.run("systemui_install") {
+                          SystemUiHook.install(this, param.defaultClassLoader)
+                      }
+                      NeXtepLog.info(
+                          "systemui_dispatch",
+                          "SystemUI hook dispatch returned process=" + processName,
+                      )
                       return
                   }
 
+                  // Preserve the primary-package restriction for every other package.
                   if (!param.isFirstPackage) {
                       NeXtepLog.info(
                           "dispatcher",
@@ -1094,24 +1096,63 @@ jobs:
                   }
 
                   NeXtepLog.info("dispatcher", "Observed primary package=" + packageName)
-                  if (packageName == TriggerBroadcastContract.MODULE_PACKAGE) return
+                  when (packageName) {
+                      TriggerBroadcastContract.MODULE_PACKAGE -> return
 
-                  if (packageName == "com.oplus.multiapp") {
-                      if (!EmergencyDisable.isRequested() &&
-                          FeatureGate.LAUNCHER_TRANSFORM.defaultEnabled
-                      ) {
-                          OplusMultiAppHook.install(this, param.defaultClassLoader)
+                      DeviceCompatibility.MOTO_G06_HOME_PACKAGE -> {
+                          if (DeviceCompatibility.isMotoG06Android15 &&
+                              !EmergencyDisable.isRequested() &&
+                              FeatureGate.LAUNCHER_TRANSFORM.defaultEnabled
+                          ) {
+                              HookGuard.run("moto_launcher_install") {
+                                  MotorolaLauncherHook.install(this, param.defaultClassLoader)
+                              }
+                          } else {
+                              NeXtepLog.warn(
+                                  "dispatcher",
+                                  "Skipped Moto G06 adapter: exact device profile or feature gate did not match",
+                              )
+                          }
+                          return
                       }
-                      return
-                  }
 
-                  if (EmergencyDisable.isRequested() || !FeatureGate.LAUNCHER_TRANSFORM.defaultEnabled) return
-                  ColorOsLauncherHook.install(this, packageName, param.defaultClassLoader)
+                      "com.oplus.multiapp" -> {
+                          if (!EmergencyDisable.isRequested() &&
+                              !DeviceCompatibility.isMotoG06Android15 &&
+                              FeatureGate.LAUNCHER_TRANSFORM.defaultEnabled
+                          ) {
+                              OplusMultiAppHook.install(this, param.defaultClassLoader)
+                          }
+                          return
+                      }
+
+                      // Keep the original adapter available for the OEMs it was written for.
+                      "com.android.launcher", "com.oplus.launcher" -> {
+                          if (!EmergencyDisable.isRequested() && FeatureGate.LAUNCHER_TRANSFORM.defaultEnabled) {
+                              ColorOsLauncherHook.install(this, packageName, param.defaultClassLoader)
+                          }
+                          return
+                      }
+                  }
+                  // Do not install launcher hooks in arbitrary third-party app processes.
               }'''
           source = source[:method_start] + new_method + source[method_end:]
           entry.write_text(source, encoding="utf-8")
 
-          # B. Señalar principio y final del intento de instalación de hooks.
+          # Static precondition: SystemUI branch must precede the non-primary return.
+          entry_text = entry.read_text(encoding="utf-8")
+          systemui_branch = entry_text.index(
+              "if (packageName == TriggerBroadcastContract.SYSTEM_UI_PACKAGE)"
+          )
+          first_package_filter = entry_text.index("if (!param.isFirstPackage)")
+          if systemui_branch >= first_package_filter:
+              raise SystemExit("SystemUI callback still appears after isFirstPackage filter")
+          if "DeviceCompatibility.isMotoG06Android15" not in entry_text:
+              raise SystemExit("Moto G06 device safety gate was lost")
+          if "MotorolaLauncherHook.install" not in entry_text:
+              raise SystemExit("Moto G06 launcher adapter was lost")
+
+          # B. Trace entry and completion of the SystemUI hook installation pass.
           hook = root / "systemui/SystemUiHook.kt"
           source = hook.read_text(encoding="utf-8")
           import_anchor = "import android.app.Application\n"
@@ -1134,13 +1175,17 @@ jobs:
           ) + source[closing:]
           hook.write_text(source, encoding="utf-8")
 
-          # C. Registrar la ejecución real del callback de Application en SystemUI.
+          # C. Record whether SystemUIApplication's onCreate fallback actually executes.
           app_hooker = root / "systemui/SystemUiApplicationHooker.kt"
           source = app_hooker.read_text(encoding="utf-8")
-          import_anchor = "import android.app.Application\n"
-          if source.count(import_anchor) != 1:
+          app_import_anchor = "import android.app.Application\n"
+          if source.count(app_import_anchor) != 1:
               raise SystemExit("SystemUiApplicationHooker Application import anchor changed")
-          source = source.replace(import_anchor, import_anchor + "import android.os.Process\n", 1)
+          source = source.replace(
+              app_import_anchor,
+              app_import_anchor + "import android.os.Process\n",
+              1,
+          )
           app_anchor = '        if (application?.packageName != TriggerBroadcastContract.SYSTEM_UI_PACKAGE) return result\n'
           if source.count(app_anchor) != 1:
               raise SystemExit("SystemUiApplicationHooker package guard changed")
@@ -1152,7 +1197,7 @@ jobs:
           )
           app_hooker.write_text(source, encoding="utf-8")
 
-          # D. Diferenciar la inicialización del runtime de la recepción de órdenes.
+          # D. Distinguish runtime startup, receiver delivery, and successful scene control.
           runtime = root / "systemui/SystemUiRuntime.kt"
           source = runtime.read_text(encoding="utf-8")
           init_anchor = "    fun initialize(context: Context) {\n        if (!initialized.compareAndSet(false, true)) return"
@@ -1220,23 +1265,19 @@ jobs:
           source = source.replace(handled_anchor, handled_replacement, 1)
           runtime.write_text(source, encoding="utf-8")
 
-          # Static regression gates.
-          entry_text = entry.read_text(encoding="utf-8")
-          systemui_branch = entry_text.index("if (packageName == TriggerBroadcastContract.SYSTEM_UI_PACKAGE || isSystemUiProcess)")
-          first_package_filter = entry_text.index("if (!param.isFirstPackage)")
-          assert systemui_branch < first_package_filter
-          assert "Package callback package=" in entry_text
-          assert "SystemUI hook installation call completed" in entry_text
-          assert "SystemUI Application onCreate observed" in app_hooker.read_text(encoding="utf-8")
           runtime_text = runtime.read_text(encoding="utf-8")
           assert "Control request received" in runtime_text
           assert "Control request handled" in runtime_text
+          assert "Initialize requested package=" in runtime_text
+          assert "SystemUI Application onCreate observed" in app_hooker.read_text(encoding="utf-8")
 
-          print("PASS: com.android.systemui se procesa antes del filtro isFirstPackage.")
-          print("PASS: callback del módulo registra paquete, proceso, prioridad y PID.")
-          print("PASS: trazas separan instalación de hooks, bootstrap de Application, runtime y control de escenas.")
+          print("PASS: SystemUI se procesa antes del filtro isFirstPackage.")
+          print("PASS: se conserva el perfil exclusivo del Moto G06 y su adaptador de launcher.")
+          print("PASS: trazas de carga de módulo, callback de paquete, hooks, Application y runtime.")
+          print("PASS: trazas para recepción y resultado de órdenes de cambio de escena.")
           PY
           git -C nextep-source diff --check
+
 
       - name: Empaquetar fuentes aplicadas para auditoría
         if: always()
