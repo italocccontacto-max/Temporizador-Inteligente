@@ -1484,7 +1484,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          patch='build-recipe/ci/nextep-systemui-resource-fix.patch'
+          patch="$GITHUB_WORKSPACE/build-recipe/ci/nextep-systemui-resource-fix.patch"
           test -s "$patch"
           git -C nextep-source apply --check "$patch"
           git -C nextep-source apply "$patch"
