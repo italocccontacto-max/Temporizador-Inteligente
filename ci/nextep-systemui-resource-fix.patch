@@ -1,0 +1,140 @@
+--- a/app/src/main/kotlin/io/github/lujinxin/nextep/display/TaskSwitcherView.kt
++++ b/app/src/main/kotlin/io/github/lujinxin/nextep/display/TaskSwitcherView.kt
+@@ -1,6 +1,7 @@
+ package io.github.lujinxin.nextep.display
+ 
+ import io.github.lujinxin.nextep.R
++import io.github.lujinxin.nextep.config.AppLanguage
+ import io.github.lujinxin.nextep.systemui.WorkspaceGlassPalette
+ 
+ import android.content.Context
+@@ -68,7 +69,7 @@
+         gravity = Gravity.CENTER_VERTICAL
+     }
+     private val cloneBadge = TextView(context).apply {
+-        text = context.getString(R.string.window_toolbar_clone)
++        text = AppLanguage.string(context, R.string.window_toolbar_clone)
+         textSize = 7f
+         setTextColor(Color.WHITE)
+         gravity = Gravity.CENTER
+@@ -84,7 +85,7 @@
+         textSize = 20f
+         gravity = Gravity.CENTER
+         setTextColor(Color.WHITE)
+-        contentDescription = context.getString(R.string.window_toolbar_app_info)
++        contentDescription = AppLanguage.string(context, R.string.window_toolbar_app_info)
+         isClickable = true
+         isFocusable = true
+         setOnClickListener { showWindowMenu() }
+@@ -132,7 +133,7 @@
+             }
+         }
+         setOnClickListener { listener?.onCloseSwipe(slotIndex) }
+-        contentDescription = context.getString(R.string.window_toolbar_close_window)
++        contentDescription = AppLanguage.string(context, R.string.window_toolbar_close_window)
+     }
+     private var identityLabel = ""
+     private var identityIsClone = false
+@@ -264,14 +265,14 @@
+     private fun showWindowMenu() {
+         if (currentState !is SlotState.Occupied || busy) return
+         PopupMenu(context, menuButton).apply {
+-            menu.add(0, 1, 0, context.getString(R.string.window_toolbar_fullscreen))
+-            menu.add(0, 2, 1, context.getString(R.string.window_toolbar_background))
+-            menu.add(0, 3, 2, context.getString(if (pinned) R.string.window_toolbar_unpin else R.string.window_toolbar_pin))
+-            menu.add(0, 4, 3, context.getString(if (manuallyPaused) R.string.window_toolbar_resume else R.string.window_toolbar_pause))
+-            menu.add(0, 5, 4, context.getString(R.string.window_toolbar_exchange))
+-            menu.add(0, 6, 5, context.getString(R.string.window_toolbar_app_info))
+-            menu.add(0, 7, 6, context.getString(R.string.window_toolbar_close_window))
+-            menu.add(0, 8, 7, context.getString(R.string.window_toolbar_close_app))
++            menu.add(0, 1, 0, AppLanguage.string(context, R.string.window_toolbar_fullscreen))
++            menu.add(0, 2, 1, AppLanguage.string(context, R.string.window_toolbar_background))
++            menu.add(0, 3, 2, AppLanguage.string(context, if (pinned) R.string.window_toolbar_unpin else R.string.window_toolbar_pin))
++            menu.add(0, 4, 3, AppLanguage.string(context, if (manuallyPaused) R.string.window_toolbar_resume else R.string.window_toolbar_pause))
++            menu.add(0, 5, 4, AppLanguage.string(context, R.string.window_toolbar_exchange))
++            menu.add(0, 6, 5, AppLanguage.string(context, R.string.window_toolbar_app_info))
++            menu.add(0, 7, 6, AppLanguage.string(context, R.string.window_toolbar_close_window))
++            menu.add(0, 8, 7, AppLanguage.string(context, R.string.window_toolbar_close_app))
+             setOnMenuItemClickListener { item: MenuItem ->
+                 val action = when (item.itemId) {
+                     1 -> WindowAction.SHOW_MAIN
+@@ -637,7 +638,7 @@
+         windowToolbar.visibility = if (occupied) VISIBLE else GONE
+         closeHandle.visibility = if (occupied) VISIBLE else GONE
+         appLabel.text = buildString {
+-            append(identityLabel.ifBlank { context.getString(R.string.app_name) })
++            append(identityLabel.ifBlank { AppLanguage.string(context, R.string.app_name) })
+             if (pinned) append("  •")
+             if (manuallyPaused) append(" Ⅱ")
+         }
+--- a/app/src/main/kotlin/io/github/lujinxin/nextep/systemui/NeXtepWindowController.kt
++++ b/app/src/main/kotlin/io/github/lujinxin/nextep/systemui/NeXtepWindowController.kt
+@@ -1115,7 +1115,7 @@
+                     setColor(WorkspaceGlassPalette.glassStrong(context))
+                     setStroke(dp(1).toInt(), WorkspaceGlassPalette.glassStroke(context))
+                 }
+-                contentDescription = context.getString(R.string.slot_page_indicator)
++                contentDescription = AppLanguage.string(context, R.string.slot_page_indicator)
+                 isClickable = true
+                 isFocusable = true
+                 setOnClickListener { switchSlotPage(if (visibleSlotPage >= lastSlotPage()) 0 else visibleSlotPage + 1) }
+@@ -1531,8 +1531,8 @@
+         }
+         slotPageIndicator?.apply {
+             visibility = if (pageCount > 1) View.VISIBLE else View.GONE
+-            text = context.getString(R.string.slot_page_value, visibleSlotPage + 1, pageCount)
+-            contentDescription = context.getString(R.string.slot_page_accessibility, visibleSlotPage + 1, pageCount)
++            text = AppLanguage.string(context, R.string.slot_page_value, visibleSlotPage + 1, pageCount)
++            contentDescription = AppLanguage.string(context, R.string.slot_page_accessibility, visibleSlotPage + 1, pageCount)
+         }
+     }
+ 
+--- a/app/src/main/kotlin/io/github/lujinxin/nextep/systemui/TopAppStripView.kt
++++ b/app/src/main/kotlin/io/github/lujinxin/nextep/systemui/TopAppStripView.kt
+@@ -368,7 +368,7 @@
+                     sample.status == BatteryManager.BATTERY_STATUS_FULL) "⚡" else ""
+                 direction + String.format(AppLanguage.locale(context), "%.1f W", kotlin.math.abs(watts))
+             } ?: "— W"
+-            cachedBatteryTitle = context.getString(R.string.smart_title_battery, temp, power)
++            cachedBatteryTitle = AppLanguage.string(context, R.string.smart_title_battery, temp, power)
+         }
+         val remaining = if (pomodoroRunning) {
+             (pomodoroRemainingMs - (now - pomodoroStartedAt)).coerceAtLeast(0L)
+@@ -380,9 +380,9 @@
+         }
+         val seconds = (remaining / 1_000L).coerceAtLeast(0L)
+         val timer = String.format(AppLanguage.locale(context), "%02d:%02d", seconds / 60, seconds % 60)
+-        val phase = context.getString(if (pomodoroIsBreak) R.string.smart_title_break else R.string.smart_title_focus)
+-        val event = topConfig.nextCalendarEvent.ifBlank { context.getString(R.string.smart_title_no_event) }
+-        return context.getString(R.string.smart_title_format, phase, timer, cachedBatteryTitle, event)
++        val phase = AppLanguage.string(context, if (pomodoroIsBreak) R.string.smart_title_break else R.string.smart_title_focus)
++        val event = topConfig.nextCalendarEvent.ifBlank { AppLanguage.string(context, R.string.smart_title_no_event) }
++        return AppLanguage.string(context, R.string.smart_title_format, phase, timer, cachedBatteryTitle, event)
+     }
+ 
+     private fun togglePomodoro() {
+--- a/app/src/main/kotlin/io/github/lujinxin/nextep/display/SlotTaskCoordinator.kt
++++ b/app/src/main/kotlin/io/github/lujinxin/nextep/display/SlotTaskCoordinator.kt
+@@ -1033,10 +1033,10 @@
+ 
+     private fun confirmCloseApplication(slotIndex: Int, occupied: SlotState.Occupied) {
+         android.app.AlertDialog.Builder(applicationContext, android.R.style.Theme_DeviceDefault_Dialog_Alert).apply {
+-            setTitle(R.string.window_toolbar_close_app)
+-            setMessage(R.string.window_toolbar_close_app_confirm)
++            setTitle(AppLanguage.string(applicationContext, R.string.window_toolbar_close_app))
++            setMessage(AppLanguage.string(applicationContext, R.string.window_toolbar_close_app_confirm))
+             setNegativeButton(android.R.string.cancel, null)
+-            setPositiveButton(R.string.window_toolbar_close_app) { _, _ ->
++            setPositiveButton(AppLanguage.string(applicationContext, R.string.window_toolbar_close_app)) { _, _ ->
+                 if (slotRecords.getOrNull(slotIndex)?.state != occupied) return@setPositiveButton
+                 runTransition("close application slot=$slotIndex task=${occupied.taskId}") {
+                     ActivityTaskManagerCompat.removeTask(occupied.taskId).getOrThrow()
+@@ -1065,7 +1065,7 @@
+             if (name.isBlank()) "Ventana ${index + 1}" else "Ventana ${index + 1} · $name"
+         }.toTypedArray()
+         val dialog = android.app.AlertDialog.Builder(applicationContext, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+-            .setTitle(R.string.window_toolbar_exchange_select_title)
++            .setTitle(AppLanguage.string(applicationContext, R.string.window_toolbar_exchange_select_title))
+             .setItems(labels) { _, which ->
+                 val target = targets.getOrNull(which) ?: return@setItems
+                 if (slotRecords[sourceIndex].state is SlotState.Occupied) {
