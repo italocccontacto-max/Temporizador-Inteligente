@@ -26,6 +26,7 @@ on:
       - 'ci/workbench43-ui-polish-2.3.3.parts/**'
       - 'ci/workbench43-kotlin-token-fix.patch'
       - 'ci/nextep-scene-fix.tar.xz.b64'
+      - 'ci/nextep-systemui-resource-fix.patch'
   workflow_dispatch:
 
 permissions:
@@ -1479,6 +1480,75 @@ jobs:
           grep -Fx 'staticScope=false' nextep-source/app/src/main/resources/META-INF/xposed/module.prop
           diff -u <(printf 'com.android.systemui\nandroid\nsystem\ncom.motorola.launcher3\n') nextep-source/app/src/main/resources/META-INF/xposed/scope.list
 
+      - name: Corregir resolución de recursos NeXtep desde SystemUI
+        shell: bash
+        run: |
+          set -euo pipefail
+          patch='build-recipe/ci/nextep-systemui-resource-fix.patch'
+          test -s "$patch"
+          git -C nextep-source apply --check "$patch"
+          git -C nextep-source apply "$patch"
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path("nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep")
+          files = (
+              "display/TaskSwitcherView.kt",
+              "systemui/NeXtepWindowController.kt",
+              "systemui/TopAppStripView.kt",
+              "display/SlotTaskCoordinator.kt",
+          )
+          bad_context = re.compile(
+              r"(?:context|applicationContext)\.getString\s*\(\s*(?:if\s*\([^)]*\)\s*)?R\.string\."
+          )
+          bad_dialog = re.compile(
+              r"(?:setTitle|setMessage|setPositiveButton|setNegativeButton)\s*\(\s*R\.string\."
+          )
+          for relative in files:
+              source = (root / relative).read_text(encoding="utf-8")
+              failures = [
+                  f"{relative}:{number}: {line.strip()}"
+                  for number, line in enumerate(source.splitlines(), 1)
+                  if bad_context.search(line) or bad_dialog.search(line)
+              ]
+              if failures:
+                  raise SystemExit("Unsafe host-context resource lookup remains:\n" + "\n".join(failures))
+              if "AppLanguage.string(" not in source:
+                  raise SystemExit(f"Expected module-safe resource helper in {relative}")
+          print("PASS: all four SystemUI/side-panel files resolve NeXtep strings through AppLanguage.")
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
+
+          gradle = Path("nextep-source/app/build.gradle.kts")
+          source = gradle.read_text(encoding="utf-8")
+          old_code = "versionCode = 33"
+          new_code = "versionCode = 34"
+          old_name = 'versionName = "2.3.5-moto-g06-es-glass-panes43-202-8"'
+          new_name = 'versionName = "2.3.6-moto-g06-es-glass-panes43-202-8"'
+          if source.count(old_code) != 1 or source.count(old_name) != 1:
+              raise SystemExit("Unexpected app version metadata before resource-fix version bump")
+          source = source.replace(old_code, new_code, 1).replace(old_name, new_name, 1)
+          gradle.write_text(source, encoding="utf-8")
+
+          module_prop = Path("nextep-source/app/src/main/resources/META-INF/xposed/module.prop")
+          source = module_prop.read_text(encoding="utf-8")
+          old_prop_version = "version=2.3.5-moto-g06-es-glass-panes43-202-8"
+          if source.count("versionCode=33") != 1 or source.count(old_prop_version) != 1:
+              raise SystemExit("Unexpected Xposed module version metadata before resource-fix version bump")
+          source = source.replace("versionCode=33", "versionCode=34", 1)
+          source = source.replace(old_prop_version, "version=2.3.6-moto-g06-es-glass-panes43-202-8", 1)
+          module_prop.write_text(source, encoding="utf-8")
+
+          assert "versionCode = 34" in gradle.read_text(encoding="utf-8")
+          assert 'versionName = "2.3.6-moto-g06-es-glass-panes43-202-8"' in gradle.read_text(encoding="utf-8")
+          assert "versionCode=34" in module_prop.read_text(encoding="utf-8")
+          assert "version=2.3.6-moto-g06-es-glass-panes43-202-8" in module_prop.read_text(encoding="utf-8")
+          print("PASS: corrected build metadata is version 2.3.6 / versionCode 34.")
+          PY
+          git -C nextep-source diff --check
+
       - name: Empaquetar el proyecto completo con fuentes y recursos (sin Acerca de)
         shell: bash
         working-directory: nextep-source
@@ -1639,7 +1709,7 @@ jobs:
         if: steps.unit_tests.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: NeXtep-2.3.5-UnitTestReports
+          name: NeXtep-2.3.6-UnitTestReports
           path: nextep-source/app/build/test-results/testDebugUnitTest/TEST-*.xml
           if-no-files-found: error
           retention-days: 14
@@ -1655,9 +1725,9 @@ jobs:
           test -s "$apk"
           bt="$ANDROID_HOME/build-tools/36.0.0"
           "$bt/aapt" dump badging "$apk" | tee /tmp/apk-badging.txt
-          grep -F "package: name='io.github.lujinxin.nextep' versionCode='33' versionName='2.3.5-moto-g06-es-glass-panes43-202-8'" /tmp/apk-badging.txt
-          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'version=2.3.5-moto-g06-es-glass-panes43-202-8'
-          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'versionCode=33'
+          grep -F "package: name='io.github.lujinxin.nextep' versionCode='34' versionName='2.3.6-moto-g06-es-glass-panes43-202-8'" /tmp/apk-badging.txt
+          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'version=2.3.6-moto-g06-es-glass-panes43-202-8'
+          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'versionCode=34'
           "$bt/aapt" dump resources "$apk" | tee /tmp/apk-resources.txt >/dev/null
           grep -F 'nextep_glass_backdrop' /tmp/apk-resources.txt
           "$bt/zipalign" -c -v 4 "$apk"
@@ -1665,10 +1735,10 @@ jobs:
           sha256sum "$apk" | tee /tmp/apk-sha256.txt
           stat -c 'Tamaño del APK: %s bytes' "$apk" | tee /tmp/apk-size.txt
           {
-            echo '## NeXtep Moto G06 — 2.3.5 con protocolo de escenas + Workbench 4.3 + GLASS/VFX'
+            echo '## NeXtep Moto G06 — 2.3.6 con corrección SystemUI resources + protocolo de escenas + Workbench 4.3 + GLASS/VFX'
             echo '- Código upstream: `73b111f01e5556d84a7acbd680081d78bf9b5379`'
             echo '- Paquete: `io.github.lujinxin.nextep`'
-            echo '- Versión: `2.3.5-moto-g06-es-glass-panes43-202-8` (versionCode 33)'
+            echo '- Versión: `2.3.6-moto-g06-es-glass-panes43-202-8` (versionCode 34)'
             echo '- Localización: verificador español ejecutado'
             echo '- Interfaz: GLASS compacto, temas claro/oscuro, fondo WebP original y VFX ambientales ligeros'
             echo '- Alcance: GLASS + VFX + Canvas con límites de viewport corregidos + invalidación del Dock tras cambios de escena + miniaturas privadas y cuotas del portapapeles'
@@ -1681,7 +1751,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: NeXtep-Moto-G06-Android15-Workbench43-GLASS-FIRMWARE-202-8-debug-APK
+          name: NeXtep-Moto-G06-Android15-Workbench43-GLASS-2.3.6-FIRMWARE-202-8-debug-APK
           path: nextep-source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: warn
           retention-days: 14
