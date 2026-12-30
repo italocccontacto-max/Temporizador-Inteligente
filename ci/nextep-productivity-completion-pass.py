@@ -264,4 +264,11 @@ source = mcp.read_text(encoding="utf-8")
 for name in ("ui.inspect", "ui.wait", "displays.list", "diagnostics.snapshot", "diagnostics.events.list"):
     if f'tool("{name}"' not in source or f'"{name}" ->' not in source:
         raise SystemExit(f"MCP tool {name} advertised without executable dispatcher")
+build_file = ROOT / "app/build.gradle.kts"
+replace_once(build_file, "        versionCode = 35", "        versionCode = 36", "NeXtep version code")
+replace_once(build_file, '        versionName = "2.3.7-moto-g06-es-glass-panes43-productivity"', '        versionName = "2.3.8-moto-g06-es-glass-panes43-productivity"', "NeXtep version name")
+module_prop = ROOT / "app/src/main/resources/META-INF/xposed/module.prop"
+replace_once(module_prop, "version=2.3.7-moto-g06-es-glass-panes43-productivity", "version=2.3.8-moto-g06-es-glass-panes43-productivity", "Xposed module version")
+replace_once(module_prop, "versionCode=35", "versionCode=36", "Xposed module version code")
+replace_once(mcp, '.put("version", "2.3.7")', '.put("version", "2.3.8")', "MCP server version")
 print("PASS: MCP tool dispatch, diagnostics resources, SQLite notification events, widget z-order and unlimited dock catalogue.")
