@@ -1,45 +1,81 @@
 #!/usr/bin/env python3
-"""Make the NeXtep HTTP endpoint accept standard stateless MCP 2026-07-28 requests."""
+"""Make the NeXtep HTTP endpoint conform to MCP 2026-07-28 stateless HTTP headers."""
 from pathlib import Path
 
 ROOT = Path("nextep-source")
 
 POLICY = '''package io.github.lujinxin.nextep.productivity
 
-/** Pure HTTP/MCP 2026-07-28 validation rules, independent of Android services. */
+import java.nio.charset.StandardCharsets
+import java.util.Base64
+
+/** Strict MCP 2026-07-28 HTTP request validation. */
 internal object McpProtocolPolicy {
     const val VERSION = "2026-07-28"
     const val HEADER_MISMATCH = -32020
     const val UNSUPPORTED_VERSION = -32022
-    const val INVALID_REQUEST = -32600
     const val INVALID_PARAMS = -32602
 
     data class Violation(val httpStatus: Int, val code: Int, val message: String)
 
-    /**
-     * The protocol version and client capabilities are carried in request params._meta.
-     * MCP does not define Mcp-Method or Mcp-Name HTTP headers; the JSON-RPC body is
-     * authoritative. A version header, when a gateway adds one, is only cross-checked.
-     */
     fun validate(
+        method: String,
         headers: Map<String, String>,
         bodyProtocolVersion: String,
+        bodyName: String?,
         hasClientCapabilities: Boolean,
     ): Violation? {
         if (bodyProtocolVersion.isBlank() || !hasClientCapabilities) {
             return Violation(400, INVALID_PARAMS,
                 "Request params._meta must include io.modelcontextprotocol/protocolVersion and io.modelcontextprotocol/clientCapabilities.")
         }
+
         val headerVersion = headers["mcp-protocol-version"]
-        if (headerVersion != null && headerVersion != bodyProtocolVersion) {
-            return Violation(400, HEADER_MISMATCH,
-                "MCP-Protocol-Version does not match params._meta.io.modelcontextprotocol/protocolVersion.")
+            ?: return mismatch("Missing required MCP-Protocol-Version header.")
+        if (headerVersion != bodyProtocolVersion) {
+            return mismatch("MCP-Protocol-Version does not match params._meta.io.modelcontextprotocol/protocolVersion.")
         }
+
+        val headerMethod = headers["mcp-method"]
+            ?: return mismatch("Missing required Mcp-Method header.")
+        if (headerMethod != method) {
+            return mismatch("Mcp-Method header does not match the JSON-RPC method.")
+        }
+
+        val requiresName = method == "tools/call" || method == "resources/read" || method == "prompts/get"
+        if (requiresName) {
+            if (bodyName.isNullOrBlank()) {
+                return Violation(400, INVALID_PARAMS,
+                    "The request method '$method' requires params.name or params.uri.")
+            }
+            val rawName = headers["mcp-name"]
+                ?: return mismatch("Missing required Mcp-Name header for '$method'.")
+            val decodedName = decodeHeaderValue(rawName)
+                ?: return mismatch("Mcp-Name contains an invalid or unsafe header value.")
+            if (decodedName != bodyName) {
+                return mismatch("Mcp-Name header does not match params.name or params.uri.")
+            }
+        }
+
         if (bodyProtocolVersion != VERSION) {
             return Violation(400, UNSUPPORTED_VERSION,
                 "Unsupported protocol version '$bodyProtocolVersion'. Supported versions: [$VERSION].")
         }
         return null
+    }
+
+    private fun mismatch(message: String) = Violation(400, HEADER_MISMATCH, message)
+
+    /** Decode the specification's =?base64?...?= sentinel; reject unsafe raw values. */
+    private fun decodeHeaderValue(raw: String): String? {
+        if (raw.startsWith("=?base64?") && raw.endsWith("?=")) {
+            val encoded = raw.substring(9, raw.length - 2)
+            return runCatching {
+                String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8)
+            }.getOrNull()
+        }
+        if (raw.any { it.code < 0x20 || it.code > 0x7e }) return null
+        return raw
     }
 
     fun originAllowed(origin: String?): Boolean {
@@ -56,46 +92,73 @@ internal object McpProtocolPolicy {
 
 TESTS = '''package io.github.lujinxin.nextep.productivity
 
+import java.util.Base64
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class McpProtocolPolicyTest {
-    @Test fun acceptsOfficialStatelessRequestWithoutPrivateHttpHeaders() {
+    private fun headers(method: String, name: String? = null, version: String = McpProtocolPolicy.VERSION) =
+        mutableMapOf(
+            "mcp-protocol-version" to version,
+            "mcp-method" to method,
+        ).apply { if (name != null) put("mcp-name", name) }
+
+    @Test fun acceptsAValidStatelessToolsListRequestWithRequiredHeaders() {
         assertNull(McpProtocolPolicy.validate(
-            emptyMap(), McpProtocolPolicy.VERSION, true,
+            "tools/list", headers("tools/list"), McpProtocolPolicy.VERSION, null, true,
         ))
     }
 
-    @Test fun acceptsAnOptionalMatchingVersionHeader() {
+    @Test fun acceptsAValidToolsCallWithMatchingNameHeader() {
         assertNull(McpProtocolPolicy.validate(
-            mapOf("mcp-protocol-version" to McpProtocolPolicy.VERSION),
-            McpProtocolPolicy.VERSION, true,
+            "tools/call", headers("tools/call", "apps.list"), McpProtocolPolicy.VERSION, "apps.list", true,
         ))
     }
 
-    @Test fun rejectsAnOptionalVersionHeaderThatConflictsWithRequestMeta() {
-        val error = McpProtocolPolicy.validate(
-            mapOf("mcp-protocol-version" to "2025-11-25"),
-            McpProtocolPolicy.VERSION, true,
-        )
-        assertEquals(McpProtocolPolicy.HEADER_MISMATCH, error?.code)
+    @Test fun acceptsBase64EncodedMcpNameValues() {
+        val encoded = "=?base64?" + Base64.getEncoder().encodeToString("nextep://ui/visible-text".toByteArray()) + "?="
+        assertNull(McpProtocolPolicy.validate(
+            "resources/read", headers("resources/read", encoded), McpProtocolPolicy.VERSION,
+            "nextep://ui/visible-text", true,
+        ))
     }
 
-    @Test fun rejectsTheRemovedInitializationHandshakeVersion() {
-        val error = McpProtocolPolicy.validate(emptyMap(), "2025-11-25", true)
-        assertEquals(McpProtocolPolicy.UNSUPPORTED_VERSION, error?.code)
-        assertEquals(400, error?.httpStatus)
+    @Test fun rejectsMissingProtocolVersionHeader() {
+        val values = headers("tools/list").toMutableMap().apply { remove("mcp-protocol-version") }
+        assertEquals(McpProtocolPolicy.HEADER_MISMATCH,
+            McpProtocolPolicy.validate("tools/list", values, McpProtocolPolicy.VERSION, null, true)?.code)
     }
 
-    @Test fun rejectsMissingClientCapabilitiesOrProtocolVersion() {
+    @Test fun rejectsMissingOrMismatchedMethodHeader() {
+        val missing = headers("tools/list").toMutableMap().apply { remove("mcp-method") }
+        assertEquals(McpProtocolPolicy.HEADER_MISMATCH,
+            McpProtocolPolicy.validate("tools/list", missing, McpProtocolPolicy.VERSION, null, true)?.code)
+        assertEquals(McpProtocolPolicy.HEADER_MISMATCH,
+            McpProtocolPolicy.validate("tools/list", headers("resources/list"), McpProtocolPolicy.VERSION, null, true)?.code)
+    }
+
+    @Test fun rejectsMissingOrMismatchedNameHeader() {
+        assertEquals(McpProtocolPolicy.HEADER_MISMATCH,
+            McpProtocolPolicy.validate("tools/call", headers("tools/call"), McpProtocolPolicy.VERSION, "apps.list", true)?.code)
+        assertEquals(McpProtocolPolicy.HEADER_MISMATCH,
+            McpProtocolPolicy.validate("tools/call", headers("tools/call", "windows.list"), McpProtocolPolicy.VERSION, "apps.list", true)?.code)
+    }
+
+    @Test fun rejectsUnsupportedProtocolVersions() {
+        assertEquals(McpProtocolPolicy.UNSUPPORTED_VERSION,
+            McpProtocolPolicy.validate("tools/list", headers("tools/list", version = "2025-11-25"),
+                "2025-11-25", null, true)?.code)
+    }
+
+    @Test fun rejectsMissingPerRequestCapabilitiesAndVersion() {
         assertEquals(McpProtocolPolicy.INVALID_PARAMS,
-            McpProtocolPolicy.validate(emptyMap(), McpProtocolPolicy.VERSION, false)?.code)
+            McpProtocolPolicy.validate("tools/list", headers("tools/list"), McpProtocolPolicy.VERSION, null, false)?.code)
         assertEquals(McpProtocolPolicy.INVALID_PARAMS,
-            McpProtocolPolicy.validate(emptyMap(), "", true)?.code)
+            McpProtocolPolicy.validate("tools/list", headers("tools/list"), "", null, true)?.code)
     }
 
-    @Test fun rejectsUntrustedOriginsAndAcceptsLocalOrigins() {
+    @Test fun rejectsUntrustedOriginsAndAcceptsLoopbackOrigins() {
         assertEquals(false, McpProtocolPolicy.originAllowed("https://evil.example"))
         assertEquals(false, McpProtocolPolicy.originAllowed("http://localhost:9000"))
         assertEquals(true, McpProtocolPolicy.originAllowed("http://127.0.0.1:8765"))
@@ -106,27 +169,26 @@ class McpProtocolPolicyTest {
 '''
 
 def replace_once(path: Path, old: str, new: str, label: str) -> None:
-    text = path.read_text(encoding="utf-8")
-    count = text.count(old)
+    source = path.read_text(encoding="utf-8")
+    count = source.count(old)
     if count != 1:
-        raise SystemExit(f"{label}: expected one anchor, found {count}")
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+        raise SystemExit(f"{label}: expected one exact anchor, found {count}")
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
 
 def main() -> None:
     service = ROOT / "app/src/main/kotlin/io/github/lujinxin/nextep/productivity/McpServerService.kt"
-    old = '''            val expectedName = when (method) {
+    old = '            val violation = McpProtocolPolicy.validate(headers, protocolVersion, capabilitiesPresent)\n'
+    new = '''            val expectedName = when (method) {
                 "tools/call", "prompts/get" -> params.optString("name").takeIf { it.isNotBlank() }
                 "resources/read" -> params.optString("uri").takeIf { it.isNotBlank() }
                 else -> null
             }
             val violation = McpProtocolPolicy.validate(method, headers, protocolVersion, expectedName, capabilitiesPresent)
 '''
-    new = '''            val violation = McpProtocolPolicy.validate(headers, protocolVersion, capabilitiesPresent)
-'''
-    replace_once(service, old, new, "Remove non-standard Mcp-Method/Mcp-Name request gate")
+    replace_once(service, old, new, "Restore mandatory standard MCP HTTP header validation")
     (ROOT / "app/src/main/kotlin/io/github/lujinxin/nextep/productivity/McpProtocolPolicy.kt").write_text(POLICY, encoding="utf-8")
     (ROOT / "app/src/test/kotlin/io/github/lujinxin/nextep/productivity/McpProtocolPolicyTest.kt").write_text(TESTS, encoding="utf-8")
-    print("PASS: MCP now validates per-request _meta, accepts standard JSON-RPC clients without private headers, and rejects only conflicting optional protocol-version headers.")
+    print("PASS: required MCP-Protocol-Version, Mcp-Method and applicable Mcp-Name headers are validated against each stateless request.")
 
 if __name__ == "__main__":
     main()
