@@ -82,12 +82,36 @@ replace_once(
     '''    fun get(appKey: String): Profile {\n        val prefix = key(appKey)\n''',
     "key profile lookup by app identity",
 )
-old_profile = '''    fun set(packageName: String, profile: Profile) {\n        require(packageName.isNotBlank())\n        prefs.edit()\n            .putString("''' + DOLLAR + '''{key(packageName)}.mode", profile.mode.name)\n            .putInt("''' + DOLLAR + '''{key(packageName)}.width", profile.widthDp.coerceIn(320, 1600))\n            .putInt("''' + DOLLAR + '''{key(packageName)}.height", profile.heightDp.coerceIn(320, 1600))\n            .apply()\n    }\n\n    fun clear(packageName: String) { prefs.edit().remove("''' + DOLLAR + '''{key(packageName)}.mode").remove("''' + DOLLAR + '''{key(packageName)}.width").remove("''' + DOLLAR + '''{key(packageName)}.height").apply() }\n\n    fun activityOptions(context: Context, packageName: String): android.os.Bundle? {\n        val profile = get(packageName)\n        if (profile.mode != Mode.FREEFORM) return null\n'''\nnew_profile = '''    fun set(appKey: String, profile: Profile) {\n        require(appKey.isNotBlank())\n        prefs.edit()\n            .putString("''' + DOLLAR + '''{key(appKey)}.mode", profile.mode.name)\n            .putInt("''' + DOLLAR + '''{key(appKey)}.width", profile.widthDp.coerceIn(320, 1600))\n            .putInt("''' + DOLLAR + '''{key(appKey)}.height", profile.heightDp.coerceIn(320, 1600))\n            .apply()\n    }\n\n    fun clear(appKey: String) { prefs.edit().remove("''' + DOLLAR + '''{key(appKey)}.mode").remove("''' + DOLLAR + '''{key(appKey)}.width").remove("''' + DOLLAR + '''{key(appKey)}.height").apply() }\n\n    fun activityOptions(context: Context, appKey: String): android.os.Bundle? {\n        val profile = get(appKey)\n        if (profile.mode == Mode.SYSTEM) return null\n'''\nreplace_once(
-    "app/src/main/kotlin/io/github/lujinxin/nextep/productivity/AppLaunchProfileRepository.kt",
-    old_profile,
-    new_profile,
-    "key stored profile by application identity",
-)
+old_profile = """    fun set(packageName: String, profile: Profile) {
+        require(packageName.isNotBlank())
+        prefs.edit()
+            .putString("{DOLLAR}{key(packageName)}.mode", profile.mode.name)
+            .putInt("{DOLLAR}{key(packageName)}.width", profile.widthDp.coerceIn(320, 1600))
+            .putInt("{DOLLAR}{key(packageName)}.height", profile.heightDp.coerceIn(320, 1600))
+            .apply()
+    }
+
+    fun clear(packageName: String) { prefs.edit().remove("{DOLLAR}{key(packageName)}.mode").remove("{DOLLAR}{key(packageName)}.width").remove("{DOLLAR}{key(packageName)}.height").apply() }
+
+    fun activityOptions(context: Context, packageName: String): android.os.Bundle? {
+        val profile = get(packageName)
+        if (profile.mode != Mode.FREEFORM) return null
+"""
+new_profile = """    fun set(appKey: String, profile: Profile) {
+        require(appKey.isNotBlank())
+        prefs.edit()
+            .putString("{DOLLAR}{key(appKey)}.mode", profile.mode.name)
+            .putInt("{DOLLAR}{key(appKey)}.width", profile.widthDp.coerceIn(320, 1600))
+            .putInt("{DOLLAR}{key(appKey)}.height", profile.heightDp.coerceIn(320, 1600))
+            .apply()
+    }
+
+    fun clear(appKey: String) { prefs.edit().remove("{DOLLAR}{key(appKey)}.mode").remove("{DOLLAR}{key(appKey)}.width").remove("{DOLLAR}{key(appKey)}.height").apply() }
+
+    fun activityOptions(context: Context, appKey: String): android.os.Bundle? {
+        val profile = get(appKey)
+        if (profile.mode == Mode.SYSTEM) return null
+""".replace("{DOLLAR}", DOLLAR)
 replace_once(
     "app/src/main/kotlin/io/github/lujinxin/nextep/productivity/AppLaunchProfileRepository.kt",
     '''        val width = (profile.widthDp * density).toInt().coerceAtLeast(320)\n        val height = (profile.heightDp * density).toInt().coerceAtLeast(320)\n        val screenWidth = metrics.widthPixels.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels\n        val screenHeight = metrics.heightPixels.takeIf { it > 0 } ?: context.resources.displayMetrics.heightPixels\n        val left = ((screenWidth - width) / 2).coerceAtLeast(0)\n        val top = ((screenHeight - height) / 2).coerceAtLeast(0)\n        return ActivityOptions.makeBasic().setLaunchBounds(Rect(left, top, left + width, top + height)).toBundle()\n''',
