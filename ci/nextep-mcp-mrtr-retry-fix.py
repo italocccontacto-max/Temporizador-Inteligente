@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Make MRTR requestState survive the fresh JSON-RPC ID required on retries."""
+# Applied after the desktop/search and RemoteInput passes in the NeXtep 2.4.x build recipe.
 from pathlib import Path
 import os
 
