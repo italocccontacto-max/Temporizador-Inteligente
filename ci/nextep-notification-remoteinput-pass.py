@@ -182,12 +182,7 @@ newMethods = '''    private fun invokeAction(action: Notification.Action, sbn: S
         }
         session.attachments[resultKey] = uri
         session.attachmentButtons[resultKey]?.text = "Adjunto: " + (uri.lastPathSegment ?: mime)
-        val flags = data.flags
-        if (flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0) {
-            runCatching {
-                contentResolver.takePersistableUriPermission(uri, flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-        }
+        // Do not persist long-lived access: this file is forwarded once to the notification action.
     }
 
     private fun submitReply(session: ReplySession) {
