@@ -37,6 +37,7 @@ on:
       - 'ci/nextep-systemui-dock-pass-v2.py.gz.b64'
       - 'ci/nextep-mcp-http-interop.py'
       - 'ci/nextep-systemui-dock-fix2.py'
+      - 'ci/nextep-productivity-completion-pass.py'
   workflow_dispatch:
 
 permissions:
@@ -1592,7 +1593,7 @@ jobs:
           git -C nextep-source diff --check
           grep -F 'versionCode = 35' nextep-source/app/build.gradle.kts
           grep -F 'versionName = "2.3.7-moto-g06-es-glass-panes43-productivity"' nextep-source/app/build.gradle.kts
-          grep -Fx 'versionCode=35' nextep-source/app/src/main/resources/META-INF/xposed/module.prop
+          grep -Fx 'versionCode=36' nextep-source/app/src/main/resources/META-INF/xposed/module.prop
 
       - name: Aplicar segunda pasada de arquitectura NeXtep
         shell: bash
@@ -1655,9 +1656,23 @@ jobs:
           set -euo pipefail
           python3 build-recipe/ci/nextep-mcp-http-interop.py
           git -C nextep-source diff --check
-          grep -F 'McpProtocolPolicy.validate(headers, protocolVersion, capabilitiesPresent)' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/McpServerService.kt
-          grep -F 'acceptsOfficialStatelessRequestWithoutPrivateHttpHeaders' nextep-source/app/src/test/kotlin/io/github/lujinxin/nextep/productivity/McpProtocolPolicyTest.kt
-          echo 'PASS: standard MCP JSON-RPC requests without private HTTP headers are accepted.'
+          grep -F 'McpProtocolPolicy.validate(method, headers, protocolVersion, expectedName, capabilitiesPresent)' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/McpServerService.kt
+          grep -F 'rejectsMissingOrMismatchedMethodHeader' nextep-source/app/src/test/kotlin/io/github/lujinxin/nextep/productivity/McpProtocolPolicyTest.kt
+          echo 'PASS: mandatory MCP 2026-07-28 protocol/method/name headers are checked against each stateless request.'
+
+      - name: Completar despacho MCP, historial persistente, widgets y catálogo del Dock
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 build-recipe/ci/nextep-productivity-completion-pass.py
+          git -C nextep-source diff --check
+          grep -F '"ui.inspect" ->' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/McpServerService.kt
+          grep -F '"diagnostics.events.list" ->' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/McpServerService.kt
+          grep -F 'SQLiteOpenHelper' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/NotificationHistoryRepository.kt
+          grep -F 'MAX_APPS = Int.MAX_VALUE' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/systemui/GlobalSystemDockPolicy.kt
+          grep -F 'widget_z_counter' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/WidgetWorkspaceController.kt
+          grep -F 'versionCode = 36' nextep-source/app/build.gradle.kts
+          echo 'PASS: MCP dispatch, SQLite occurrence history, widget ordering and dock catalogue changes applied.'
 
       - name: Empaquetar el proyecto completo con fuentes y recursos (sin Acerca de)
         shell: bash
@@ -1835,8 +1850,8 @@ jobs:
           test -s "$apk"
           bt="$ANDROID_HOME/build-tools/36.0.0"
           "$bt/aapt" dump badging "$apk" | tee /tmp/apk-badging.txt
-          grep -F "package: name='io.github.lujinxin.nextep' versionCode='35' versionName='2.3.7-moto-g06-es-glass-panes43-productivity'" /tmp/apk-badging.txt
-          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'version=2.3.7-moto-g06-es-glass-panes43-productivity'
+          grep -F "package: name='io.github.lujinxin.nextep' versionCode='36' versionName='2.3.8-moto-g06-es-glass-panes43-productivity'" /tmp/apk-badging.txt
+          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'version=2.3.8-moto-g06-es-glass-panes43-productivity'
           unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'versionCode=35'
           "$bt/aapt" dump resources "$apk" | tee /tmp/apk-resources.txt >/dev/null
           grep -F 'nextep_glass_backdrop' /tmp/apk-resources.txt
@@ -1845,10 +1860,10 @@ jobs:
           sha256sum "$apk" | tee /tmp/apk-sha256.txt
           stat -c 'Tamaño del APK: %s bytes' "$apk" | tee /tmp/apk-size.txt
           {
-            echo '## NeXtep Moto G06 — 2.3.7 Productivity + SystemUI + Workbench 4.3 + GLASS/VFX'
+            echo '## NeXtep Moto G06 — 2.3.8 Productivity + SystemUI + Workbench 4.3 + GLASS/VFX'
             echo '- Código upstream: `73b111f01e5556d84a7acbd680081d78bf9b5379`'
             echo '- Paquete: `io.github.lujinxin.nextep`'
-            echo '- Versión: `2.3.7-moto-g06-es-glass-panes43-productivity` (versionCode 35)'
+            echo '- Versión: `2.3.8-moto-g06-es-glass-panes43-productivity` (versionCode 36)'
             echo '- Localización: verificador español ejecutado'
             echo '- Interfaz: GLASS compacto, temas claro/oscuro, fondo WebP original y VFX ambientales ligeros'
             echo '- Alcance: GLASS + VFX + Canvas con límites de viewport corregidos + invalidación del Dock tras cambios de escena + miniaturas privadas y cuotas del portapapeles'
