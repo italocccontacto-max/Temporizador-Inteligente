@@ -1,56 +1,52 @@
 #!/usr/bin/env python3
-"""Resolve remaining ambiguous dp() overloads exposed by the SystemUI dock pass."""
+"""Resolve the SystemUI dock dp overload and integer pixel boundaries."""
 from pathlib import Path
 
 path = Path("nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/systemui/NeXtepWindowController.kt")
-s = path.read_text(encoding="utf-8")
-replacements = [
-    (
-        '                    if (record.title == "NeXtepTopBar") -dp(EXIT_OFFSET_DP)\n'
-        '                    else dp(EXIT_OFFSET_DP),',
-        '                    if (record.title == "NeXtepTopBar") -EXIT_OFFSET_DP * context.resources.displayMetrics.density\n'
-        '                    else EXIT_OFFSET_DP * context.resources.displayMetrics.density,',
-        "exit animation offsets",
-    ),
-    (
-        '        infiniteGapPx.takeIf { it > 0 } ?: dp(10).toInt(),',
-        '        infiniteGapPx.takeIf { it > 0 } ?: (10 * context.resources.displayMetrics.density).toInt(),',
-        "infinite canvas gap",
-    ),
-]
-for old, new, label in replacements:
-    count = s.count(old)
+source = path.read_text(encoding="utf-8")
+
+def replace_once(old: str, new: str, label: str) -> None:
+    global source
+    count = source.count(old)
     if count != 1:
-        raise SystemExit(f"{label}: expected one exact source anchor, found {count}")
-    s = s.replace(old, new, 1)
+        raise SystemExit(f"{label}: expected exactly one source anchor, found {count}")
+    source = source.replace(old, new, 1)
 
-# NeXtepWindowController already has a Float-returning dp(Int) helper used by
-# animations and view properties. The SystemUI dock pass introduced a second
-# dp(Int) helper returning Int, which Kotlin cannot overload by return type.
-# Keep the original Float helper and make integer pixel boundaries explicit.
-const duplicateHelper = "    private fun dp(value: Int) = (value * context.resources.displayMetrics.density).toInt()\\n";
-const duplicateCount = s.split(duplicateHelper).length - 1;
-if (duplicateCount !== 1) {
-    throw new Error(`duplicate SystemUI dock dp(Int): expected exactly one, found ${duplicateCount}`);
-}
-s = s.replace(duplicateHelper, "");
+replace_once(
+    '                    if (record.title == "NeXtepTopBar") -dp(EXIT_OFFSET_DP)\n'
+    '                    else dp(EXIT_OFFSET_DP),',
+    '                    if (record.title == "NeXtepTopBar") -EXIT_OFFSET_DP * context.resources.displayMetrics.density\n'
+    '                    else EXIT_OFFSET_DP * context.resources.displayMetrics.density,',
+    "exit animation offsets",
+)
+replace_once(
+    '        infiniteGapPx.takeIf { it > 0 } ?: dp(10).toInt(),',
+    '        infiniteGapPx.takeIf { it > 0 } ?: (10 * context.resources.displayMetrics.density).toInt(),',
+    "infinite canvas gap",
+)
 
-for (const [before, after, label] of [
-    ("context.resources.displayMetrics.widthPixels, dp(24), dp(280),",
-     "context.resources.displayMetrics.widthPixels, dp(24).toInt(), dp(280).toInt(),", "display resize width"),
-    ("GlobalSystemDockPolicy.widthForDisplay(displayWidth, dp(24), dp(280)),",
-     "GlobalSystemDockPolicy.widthForDisplay(displayWidth, dp(24).toInt(), dp(280).toInt()),", "initial dock width"),
-    ("            dp(70),",
-     "            dp(70).toInt(),", "dock window height"),
-    ("            y = dp(14)",
-     "            y = dp(14).toInt()", "dock vertical offset"),
-]) {
-    const count = s.split(before).length - 1;
-    if (count !== 1) throw new Error(`${label}: expected one source anchor, found ${count}`);
-    s = s.replace(before, after);
-}
-if ((s.match(/private fun dp\\(value: Int\\)/g) || []).length !== 1) {
-    throw new Error("NeXtepWindowController must expose exactly one dp(Int) helper");
-}
-path.write_text(s, encoding="utf-8")
-print("PASS: disambiguated EXIT_OFFSET_DP and infinite canvas gap without changing dp helper APIs.")
+# The dock pass introduced an Int-returning dp(Int) method, but the existing
+# controller already has a Float-returning dp(Int). Kotlin cannot overload on
+# return type; retain the original Float helper and cast only Int API inputs.
+duplicate_helper = "    private fun dp(value: Int) = (value * context.resources.displayMetrics.density).toInt()\n"
+if source.count(duplicate_helper) != 1:
+    raise SystemExit("SystemUI dock duplicate dp(Int) helper anchor is missing or ambiguous")
+source = source.replace(duplicate_helper, "", 1)
+
+replace_once(
+    "context.resources.displayMetrics.widthPixels, dp(24), dp(280),",
+    "context.resources.displayMetrics.widthPixels, dp(24).toInt(), dp(280).toInt(),",
+    "display resize width",
+)
+replace_once(
+    "GlobalSystemDockPolicy.widthForDisplay(displayWidth, dp(24), dp(280)),",
+    "GlobalSystemDockPolicy.widthForDisplay(displayWidth, dp(24).toInt(), dp(280).toInt()),",
+    "initial dock width",
+)
+replace_once("            dp(70),", "            dp(70).toInt(),", "dock window height")
+replace_once("            y = dp(14)", "            y = dp(14).toInt()", "dock vertical offset")
+
+if source.count("private fun dp(value: Int)") != 1:
+    raise SystemExit("NeXtepWindowController must contain exactly one dp(Int) helper")
+path.write_text(source, encoding="utf-8")
+print("PASS: single dp(Int) helper and explicit integer SystemUI window dimensions.")
