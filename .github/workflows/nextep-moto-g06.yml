@@ -36,6 +36,7 @@ on:
       - 'ci/nextep-systemui-dock-pass.py.gz.b64'
       - 'ci/nextep-systemui-dock-pass-v2.py.gz.b64'
       - 'ci/nextep-mcp-http-interop.py'
+      - 'ci/nextep-systemui-dock-fix2.py'
   workflow_dispatch:
 
 permissions:
@@ -1637,6 +1638,16 @@ jobs:
           grep -F 'SYSTEM_UI_WINDOW' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/McpServerService.kt
           grep -F 'android.permission.STATUS_BAR_SERVICE' nextep-source/app/src/main/AndroidManifest.xml
           echo 'PASS: corrected SystemUI-owned dock source applied; Android build and JUnit are next.'
+
+      - name: Resolver sobrecargas dp restantes en SystemUI
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 build-recipe/ci/nextep-systemui-dock-fix2.py
+          git -C nextep-source diff --check
+          grep -F -- '-EXIT_OFFSET_DP * context.resources.displayMetrics.density' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/systemui/NeXtepWindowController.kt
+          grep -F '(10 * context.resources.displayMetrics.density).toInt()' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/systemui/NeXtepWindowController.kt
+          echo 'PASS: all remaining SystemUI dp overload ambiguities resolved.'
 
       - name: Alinear HTTP con MCP stateless 2026-07-28
         shell: bash
