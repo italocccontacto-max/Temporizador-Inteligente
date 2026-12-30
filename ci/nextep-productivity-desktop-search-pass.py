@@ -24,6 +24,17 @@ def replace_region(path: Path, begin: str, end: str, replacement: str, label: st
         raise SystemExit(f"{label}: invalid region bounds")
     path.write_text(source[:start] + replacement + source[finish:], encoding="utf-8")
 
+def replace_in_region(path: Path, begin: str, end: str, old: str, new: str, label: str) -> None:
+    source = path.read_text(encoding="utf-8")
+    if source.count(begin) != 1 or source.count(end) != 1:
+        raise SystemExit(f"{label}: region boundaries are missing or ambiguous")
+    start = source.index(begin)
+    finish = source.index(end, start)
+    chunk = source[start:finish]
+    if chunk.count(old) != 1:
+        raise SystemExit(f"{label}: expected one exact anchor inside its function, found {chunk.count(old)}")
+    path.write_text(source[:start] + chunk.replace(old, new, 1) + source[finish:], encoding="utf-8")
+
 # HOME desktop: the live AppWidgetHost canvas stays mounted as the actual HOME
 # surface. The applications list becomes an overlay drawer, never a replacement
 # activity/screen that hides and unmounts the desktop canvas.
@@ -88,9 +99,9 @@ replace_once(search,
     'LauncherAppRepository(context).load(includeProfiles = true).asSequence()',
     "include work and cloned application profiles")
 replace_once(search, '.take(12).forEach { app ->', '.take(50).forEach { app ->', "app search result cap")
-replace_once(search, 'while (c.moveToNext() && count++ < 8) {', 'while (c.moveToNext() && count++ < 50) {', "contact result cap")
-replace_once(search, 'while (c.moveToNext() && count++ < 8) {', 'while (c.moveToNext() && count++ < 40) {', "calendar result cap")
-replace_once(search, 'while (c.moveToNext() && count++ < 8) {', 'while (c.moveToNext() && count++ < 50) {', "media result cap")
+replace_in_region(search, "    private fun queryContacts(query: String, out: MutableList<Result>) {", "    private fun findContactPhone(contactId: Long): String?", 'while (c.moveToNext() && count++ < 8) {', 'while (c.moveToNext() && count++ < 50) {', "contact result cap")
+replace_in_region(search, "    private fun queryCalendar(query: String, out: MutableList<Result>) {", "    private fun queryMedia(query: String, out: MutableList<Result>) {", 'while (c.moveToNext() && count++ < 8) {', 'while (c.moveToNext() && count++ < 40) {', "calendar result cap")
+replace_in_region(search, "    private fun queryMedia(query: String, out: MutableList<Result>) {", "    private fun queryDocumentTree(query: String, out: MutableList<Result>) {", 'while (c.moveToNext() && count++ < 8) {', 'while (c.moveToNext() && count++ < 50) {', "media result cap")
 replace_once(search, '.take(60)', '.take(200)', "universal result cap")
 replace_region(search,
     "    private fun queryDocumentTree(query: String, out: MutableList<Result>) {",
