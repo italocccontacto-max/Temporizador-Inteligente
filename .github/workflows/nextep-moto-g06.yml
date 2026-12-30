@@ -1,4 +1,4 @@
-# v2.3.5 Kotlin Optional inference guard — 2026-12-27
+# v2.4.0 desktop, search and RemoteInput completion — 2026-12-30
 name: Build NeXtep para Moto G06 — GLASS naranja
 
 on:
@@ -38,6 +38,8 @@ on:
       - 'ci/nextep-mcp-http-interop.py'
       - 'ci/nextep-systemui-dock-fix2.py'
       - 'ci/nextep-productivity-completion-pass.py'
+      - 'ci/nextep-productivity-desktop-search-pass.py'
+      - 'ci/nextep-notification-remoteinput-pass.py'
   workflow_dispatch:
 
 permissions:
@@ -1674,6 +1676,32 @@ jobs:
           grep -F 'versionCode = 36' nextep-source/app/build.gradle.kts
           echo 'PASS: MCP dispatch, SQLite occurrence history, widget ordering and dock catalogue changes applied.'
 
+      - name: Integrar escritorio HOME y ampliar búsqueda universal
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 build-recipe/ci/nextep-productivity-desktop-search-pass.py
+          git -C nextep-source diff --check
+          grep -F 'Escritorio integrado' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/DesktopHomeActivity.kt
+          grep -F 'appsScroll.bringToFront()' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/DesktopHomeActivity.kt
+          grep -F 'MAX_DOCUMENT_SCAN_NODES = 20_000' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/UniversalSearchEngine.kt
+          grep -F 'putStringSet("tree_uris"' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/UniversalSearchActivity.kt
+          grep -F 'distinguishesBitsBytesAndDecimalPrefixes' nextep-source/app/src/test/kotlin/io/github/lujinxin/nextep/productivity/UnitConversionEngineTest.kt
+          grep -F 'versionCode = 37' nextep-source/app/build.gradle.kts
+          echo 'PASS: persistent HOME widget canvas, app drawer, multi-tree SAF search and case-aware SI/IEC conversions.'
+
+      - name: Completar respuestas de notificaciones con adjuntos RemoteInput
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 build-recipe/ci/nextep-notification-remoteinput-pass.py
+          git -C nextep-source diff --check
+          grep -F 'RemoteInput.addDataResultToIntent' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/NotificationCenterActivity.kt
+          grep -F 'NotificationAttachmentPolicy.isAllowed' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/NotificationCenterActivity.kt
+          grep -F 'mimeMatchingIsCaseInsensitiveAndWhitespaceTolerant' nextep-source/app/src/test/kotlin/io/github/lujinxin/nextep/productivity/NotificationAttachmentPolicyTest.kt
+          grep -F 'versionCode = 38' nextep-source/app/build.gradle.kts
+          echo 'PASS: text/data RemoteInput processing, MIME validation and URI-grant handoff.'
+
       - name: Empaquetar el proyecto completo con fuentes y recursos (sin Acerca de)
         shell: bash
         working-directory: nextep-source
@@ -1834,7 +1862,7 @@ jobs:
         if: steps.unit_tests.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: NeXtep-2.3.6-UnitTestReports
+          name: NeXtep-2.4.0-UnitTestReports
           path: nextep-source/app/build/test-results/testDebugUnitTest/TEST-*.xml
           if-no-files-found: error
           retention-days: 14
@@ -1850,9 +1878,9 @@ jobs:
           test -s "$apk"
           bt="$ANDROID_HOME/build-tools/36.0.0"
           "$bt/aapt" dump badging "$apk" | tee /tmp/apk-badging.txt
-          grep -F "package: name='io.github.lujinxin.nextep' versionCode='36' versionName='2.3.8-moto-g06-es-glass-panes43-productivity'" /tmp/apk-badging.txt
-          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'version=2.3.8-moto-g06-es-glass-panes43-productivity'
-          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'versionCode=36'
+          grep -F "package: name='io.github.lujinxin.nextep' versionCode='38' versionName='2.4.0-moto-g06-es-glass-panes43-productivity'" /tmp/apk-badging.txt
+          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'version=2.4.0-moto-g06-es-glass-panes43-productivity'
+          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'versionCode=38'
           "$bt/aapt" dump resources "$apk" | tee /tmp/apk-resources.txt >/dev/null
           grep -F 'nextep_glass_backdrop' /tmp/apk-resources.txt
           "$bt/zipalign" -c -v 4 "$apk"
@@ -1860,10 +1888,10 @@ jobs:
           sha256sum "$apk" | tee /tmp/apk-sha256.txt
           stat -c 'Tamaño del APK: %s bytes' "$apk" | tee /tmp/apk-size.txt
           {
-            echo '## NeXtep Moto G06 — 2.3.8 Productivity + SystemUI + Workbench 4.3 + GLASS/VFX'
+            echo '## NeXtep Moto G06 — 2.4.0 Desktop + Search + Notifications + SystemUI + GLASS/VFX'
             echo '- Código upstream: `73b111f01e5556d84a7acbd680081d78bf9b5379`'
             echo '- Paquete: `io.github.lujinxin.nextep`'
-            echo '- Versión: `2.3.8-moto-g06-es-glass-panes43-productivity` (versionCode 36)'
+            echo '- Versión: `2.4.0-moto-g06-es-glass-panes43-productivity` (versionCode 38)'
             echo '- Localización: verificador español ejecutado'
             echo '- Interfaz: GLASS compacto, temas claro/oscuro, fondo WebP original y VFX ambientales ligeros'
             echo '- Alcance: GLASS + VFX + Canvas con límites de viewport corregidos + invalidación del Dock tras cambios de escena + miniaturas privadas y cuotas del portapapeles'
@@ -1876,7 +1904,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: NeXtep-Moto-G06-Android15-Workbench43-GLASS-2.3.6-FIRMWARE-202-8-debug-APK
+          name: NeXtep-Moto-G06-Android15-Workbench43-GLASS-2.4.0-FIRMWARE-202-8-debug-APK
           path: nextep-source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: warn
           retention-days: 14
