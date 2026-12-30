@@ -19,7 +19,7 @@ old_state = '''    fun issue(secret: String, requestId: String, toolName: String
         nowMs: Long, nonce: String): String {
         val expires = nowMs + TTL_MS
         val payload = payload(expires, nonce, requestId, toolName, digest(canonicalArguments))
-        return "v1.$expires.$nonce.\${encode(mac(secret, payload))}"
+        return "v1.$expires.$nonce.${encode(mac(secret, payload))}"
     }
 
     fun verify(secret: String, state: String, requestId: String, toolName: String,
@@ -41,7 +41,7 @@ new_state = '''    fun issue(secret: String, toolName: String, canonicalArgument
         // JSON-RPC IDs identify one transport request. MRTR retries use a fresh ID,
         // so requestState is bound to the logical operation, not that ephemeral ID.
         val payload = payload(expires, nonce, toolName, digest(canonicalArguments))
-        return "v1.$expires.$nonce.\${encode(mac(secret, payload))}"
+        return "v1.$expires.$nonce.${encode(mac(secret, payload))}"
     }
 
     fun verify(secret: String, state: String, toolName: String,
