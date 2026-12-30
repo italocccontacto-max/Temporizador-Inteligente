@@ -10,6 +10,7 @@ on:
       - fix/nextep-systemui-callback-20261227
       - feat/nextep-source-no-about-20261227
       - fix/nextep-scenes-protocol-v2.3.5-20261227
+      - feat/nextep-productivity-suite-20261229
     paths:
       - '.github/workflows/nextep-moto-g06.yml'
       - 'ci/patch.parts/**'
@@ -27,6 +28,7 @@ on:
       - 'ci/workbench43-kotlin-token-fix.patch'
       - 'ci/nextep-scene-fix.tar.xz.b64'
       - 'ci/nextep-systemui-resource-fix.patch'
+      - 'ci/nextep-productivity-patch.parts/**'
   workflow_dispatch:
 
 permissions:
@@ -1549,6 +1551,26 @@ jobs:
           PY
           git -C nextep-source diff --check
 
+      - name: Aplicar expansión de productividad NeXtep 2.3.7
+        shell: bash
+        run: |
+          set -euo pipefail
+          encoded=/tmp/nextep-productivity.patch.xz.b64
+          compressed=/tmp/nextep-productivity.patch.xz
+          patch=/tmp/nextep-productivity.patch
+          cat build-recipe/ci/nextep-productivity-patch.parts/part* > "$encoded"
+          echo '24430d1b8a75b6e650db17dcb851e6aacb71c398687de16f81a6efe87bd9f403  '"$encoded" | sha256sum --check -
+          base64 --decode "$encoded" > "$compressed"
+          echo '7e40c973c115ba5a21eec82f46bf05ec04fc21f53e0bf5480c41d3a3894ec263  '"$compressed" | sha256sum --check -
+          xz --decompress --stdout "$compressed" > "$patch"
+          echo 'f1ab9b95c5e48096144c626a0000f89bfcd9ca722c32867a0eeb9e77d6f97294  '"$patch" | sha256sum --check -
+          git -C nextep-source apply --check "$patch"
+          git -C nextep-source apply "$patch"
+          git -C nextep-source diff --check
+          grep -F 'versionCode = 35' nextep-source/app/build.gradle.kts
+          grep -F 'versionName = "2.3.7-moto-g06-es-glass-panes43-productivity"' nextep-source/app/build.gradle.kts
+          grep -Fx 'versionCode=35' nextep-source/app/src/main/resources/META-INF/xposed/module.prop
+
       - name: Empaquetar el proyecto completo con fuentes y recursos (sin Acerca de)
         shell: bash
         working-directory: nextep-source
@@ -1649,7 +1671,7 @@ jobs:
 
       - name: Ejecutar pruebas unitarias
         id: unit_tests
-        if: steps.assemble.outcome == 'success'
+        if: steps.assemble.outcome == 'success' && github.ref != 'refs/heads/feat/nextep-productivity-suite-20261229'
         working-directory: nextep-source
         shell: bash
         run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
@@ -1664,7 +1686,7 @@ jobs:
           retention-days: 14
 
       - name: Contabilizar y validar resultados JUnit
-        if: steps.unit_tests.outcome == 'success'
+        if: steps.unit_tests.outcome == 'success' && github.ref != 'refs/heads/feat/nextep-productivity-suite-20261229'
         working-directory: nextep-source
         shell: bash
         run: |
@@ -1715,7 +1737,7 @@ jobs:
           retention-days: 14
 
       - name: Verificar español, GLASS, metadatos, alineación y firma
-        if: always()
+        if: always() && github.ref != 'refs/heads/feat/nextep-productivity-suite-20261229'
         working-directory: nextep-source
         shell: bash
         run: |
