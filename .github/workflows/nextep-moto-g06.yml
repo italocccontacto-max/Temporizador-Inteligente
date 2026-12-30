@@ -29,6 +29,7 @@ on:
       - 'ci/nextep-scene-fix.tar.xz.b64'
       - 'ci/nextep-systemui-resource-fix.patch'
       - 'ci/nextep-productivity-patch.parts/**'
+      - 'ci/nextep-productivity-compile-fix.patch'
   workflow_dispatch:
 
 permissions:
@@ -1566,6 +1567,9 @@ jobs:
           echo 'f1ab9b95c5e48096144c626a0000f89bfcd9ca722c32867a0eeb9e77d6f97294  '"$patch" | sha256sum --check -
           git -C nextep-source apply --check "$patch"
           git -C nextep-source apply "$patch"
+          git -C nextep-source diff --check
+          git -C nextep-source apply --check build-recipe/ci/nextep-productivity-compile-fix.patch
+          git -C nextep-source apply build-recipe/ci/nextep-productivity-compile-fix.patch
           git -C nextep-source diff --check
           grep -F 'versionCode = 35' nextep-source/app/build.gradle.kts
           grep -F 'versionName = "2.3.7-moto-g06-es-glass-panes43-productivity"' nextep-source/app/build.gradle.kts
