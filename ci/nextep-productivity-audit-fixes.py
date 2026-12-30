@@ -164,6 +164,121 @@ replace_once(
     "declare selected media permission",
 )
 
+# Installed search providers are opt-in: queries can include personal names and content.
+replace_once(
+    "app/src/main/kotlin/io/github/lujinxin/nextep/productivity/ExternalSearchPluginRegistry.kt",
+    '    const val EXTRA_RESULTS = "results"\n',
+    '    const val EXTRA_RESULTS = "results"\n    private const val PREFS = "nextep_search_plugins"\n    private const val KEY_ENABLED_AUTHORITIES = "enabled_authorities"\n',
+    "add external-provider opt-in preferences",
+)
+replace_once(
+    "app/src/main/kotlin/io/github/lujinxin/nextep/productivity/ExternalSearchPluginRegistry.kt",
+    "    fun discover(context: Context): List<Plugin> {\n",
+    "    fun discoverAvailable(context: Context): List<Plugin> {\n",
+    "separate provider discovery from provider authorization",
+)
+replace_once(
+    "app/src/main/kotlin/io/github/lujinxin/nextep/productivity/ExternalSearchPluginRegistry.kt",
+    "    fun search(context: Context, query: String): List<UniversalSearchEngine.Result> {\n",
+    """    internal fun filterAllowed(available: List<Plugin>, allowedAuthorities: Set<String>): List<Plugin> =
+        available.filter { it.authority in allowedAuthorities }
+
+    fun enabledAuthorities(context: Context): Set<String> =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getStringSet(KEY_ENABLED_AUTHORITIES, emptySet()).orEmpty().toSet()
+
+    fun setEnabledAuthorities(context: Context, authorities: Set<String>) {
+        val validAuthorities = discoverAvailable(context).map { it.authority }.toSet()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putStringSet(KEY_ENABLED_AUTHORITIES, authorities.intersect(validAuthorities))
+            .apply()
+    }
+
+    fun discover(context: Context): List<Plugin> =
+        filterAllowed(discoverAvailable(context), enabledAuthorities(context))
+
+    fun search(context: Context, query: String): List<UniversalSearchEngine.Result> {
+""",
+    "require explicit opt-in before providers receive query text",
+)
+replace_once(
+    "app/src/main/kotlin/io/github/lujinxin/nextep/productivity/UniversalSearchActivity.kt",
+    "import androidx.appcompat.app.AppCompatActivity\n",
+    "import androidx.appcompat.app.AlertDialog\nimport androidx.appcompat.app.AppCompatActivity\n",
+    "import explicit plugin authorization dialog",
+)
+replace_once(
+    "app/src/main/kotlin/io/github/lujinxin/nextep/productivity/UniversalSearchActivity.kt",
+    """        })
+        results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+""",
+    """        })
+        root.addView(Button(this).apply {
+            text = "Complementos externos…"
+            isAllCaps = false
+            setOnClickListener { managePlugins() }
+        }, LinearLayout.LayoutParams(-1, dp(44)))
+        results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+""",
+    "connect external-provider consent control",
+)
+replace_once(
+    "app/src/main/kotlin/io/github/lujinxin/nextep/productivity/UniversalSearchActivity.kt",
+    "    private fun chooseFolder() {\n",
+    """    private fun managePlugins() {
+        val available = ExternalSearchPluginRegistry.discoverAvailable(this)
+        if (available.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("Complementos externos")
+                .setMessage("No hay proveedores de búsqueda compatibles instalados.")
+                .setPositiveButton("Aceptar", null).show()
+            return
+        }
+        val enabled = ExternalSearchPluginRegistry.enabledAuthorities(this).toMutableSet()
+        val labels = available.map { it.label + " (" + it.packageName + ")" }.toTypedArray()
+        val checked = BooleanArray(available.size) { available[it].authority in enabled }
+        AlertDialog.Builder(this).setTitle("Complementos externos")
+            .setMessage("Solo los complementos que actives recibirán el texto de tus búsquedas. Activa únicamente proveedores en los que confíes.")
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                if (isChecked) enabled.add(available[which].authority) else enabled.remove(available[which].authority)
+            }
+            .setPositiveButton("Guardar") { _, _ ->
+                ExternalSearchPluginRegistry.setEnabledAuthorities(this, enabled)
+                android.widget.Toast.makeText(this, "Autorizaciones de complementos guardadas", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun chooseFolder() {
+""",
+    "add opt-in provider management dialog",
+)
+policy_test = ROOT / "app/src/test/kotlin/io/github/lujinxin/nextep/productivity/ExternalPluginPolicyTest.kt"
+policy_test.parent.mkdir(parents=True, exist_ok=True)
+policy_test.write_text('''package io.github.lujinxin.nextep.productivity
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ExternalPluginPolicyTest {
+    private val first = ExternalSearchPluginRegistry.Plugin("provider.one", "one.provider", "One")
+    private val second = ExternalSearchPluginRegistry.Plugin("provider.two", "two.provider", "Two")
+
+    @Test fun noProviderReceivesQueriesWithoutExplicitConsent() {
+        assertEquals(
+            emptyList<ExternalSearchPluginRegistry.Plugin>(),
+            ExternalSearchPluginRegistry.filterAllowed(listOf(first, second), emptySet())
+        )
+    }
+
+    @Test fun onlyExplicitlyAllowedProvidersRemainActive() {
+        assertEquals(
+            listOf(second),
+            ExternalSearchPluginRegistry.filterAllowed(listOf(first, second), setOf("two.provider"))
+        )
+    }
+}
+''', encoding="utf-8")
+
 test_path = ROOT / "app/src/test/kotlin/io/github/lujinxin/nextep/productivity/ProductivityQueryParsingTest.kt"
 test_path.parent.mkdir(parents=True, exist_ok=True)
 test_path.write_text('''package io.github.lujinxin.nextep.productivity\n\nimport org.junit.Assert.assertEquals\nimport org.junit.Assert.assertNull\nimport org.junit.Test\n\nclass ProductivityQueryParsingTest {\n    @Test fun minutesConvertToSeconds() {\n        assertEquals(300, ProductivityQueryParsing.timerSeconds("temporizador 5 minutos"))\n        assertEquals(300, ProductivityQueryParsing.timerSeconds("timer 5 min"))\n    }\n\n    @Test fun hoursConvertToSeconds() {\n        assertEquals(3600, ProductivityQueryParsing.timerSeconds("temporizador 1 hora"))\n        assertEquals(7200, ProductivityQueryParsing.timerSeconds("timer 2h"))\n    }\n\n    @Test fun bareAndSecondDurationsRemainSeconds() {\n        assertEquals(5, ProductivityQueryParsing.timerSeconds("temporizador 5"))\n        assertEquals(30, ProductivityQueryParsing.timerSeconds("timer 30 segundos"))\n    }\n\n    @Test fun durationIsCappedAtOneDayWithoutOverflow() {\n        assertEquals(86400, ProductivityQueryParsing.timerSeconds("timer 25 horas"))\n        assertEquals(86400, ProductivityQueryParsing.timerSeconds("timer 9223372036854775807 horas"))\n    }\n\n    @Test fun invalidTimerInputIsRejected() {\n        assertNull(ProductivityQueryParsing.timerSeconds("temporizador cinco minutos"))\n        assertNull(ProductivityQueryParsing.timerSeconds("timer 5 bananas"))\n    }\n\n    @Test fun percentageIsNormalizedAsDivisionByOneHundred() {\n        assertEquals("10/100+5", ProductivityQueryParsing.normalizePercentages("10%+5"))\n        assertEquals("100*10/100", ProductivityQueryParsing.normalizePercentages("100*10 %"))\n    }\n}\n''', encoding="utf-8")
