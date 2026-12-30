@@ -82,36 +82,12 @@ replace_once(
     '''    fun get(appKey: String): Profile {\n        val prefix = key(appKey)\n''',
     "key profile lookup by app identity",
 )
-old_profile = """    fun set(packageName: String, profile: Profile) {
-        require(packageName.isNotBlank())
-        prefs.edit()
-            .putString("{DOLLAR}{key(packageName)}.mode", profile.mode.name)
-            .putInt("{DOLLAR}{key(packageName)}.width", profile.widthDp.coerceIn(320, 1600))
-            .putInt("{DOLLAR}{key(packageName)}.height", profile.heightDp.coerceIn(320, 1600))
-            .apply()
-    }
-
-    fun clear(packageName: String) { prefs.edit().remove("{DOLLAR}{key(packageName)}.mode").remove("{DOLLAR}{key(packageName)}.width").remove("{DOLLAR}{key(packageName)}.height").apply() }
-
-    fun activityOptions(context: Context, packageName: String): android.os.Bundle? {
-        val profile = get(packageName)
-        if (profile.mode != Mode.FREEFORM) return null
-"""
-new_profile = """    fun set(appKey: String, profile: Profile) {
-        require(appKey.isNotBlank())
-        prefs.edit()
-            .putString("{DOLLAR}{key(appKey)}.mode", profile.mode.name)
-            .putInt("{DOLLAR}{key(appKey)}.width", profile.widthDp.coerceIn(320, 1600))
-            .putInt("{DOLLAR}{key(appKey)}.height", profile.heightDp.coerceIn(320, 1600))
-            .apply()
-    }
-
-    fun clear(appKey: String) { prefs.edit().remove("{DOLLAR}{key(appKey)}.mode").remove("{DOLLAR}{key(appKey)}.width").remove("{DOLLAR}{key(appKey)}.height").apply() }
-
-    fun activityOptions(context: Context, appKey: String): android.os.Bundle? {
-        val profile = get(appKey)
-        if (profile.mode == Mode.SYSTEM) return null
-""".replace("{DOLLAR}", DOLLAR)
+replace_once(
+    "app/src/main/kotlin/io/github/lujinxin/nextep/productivity/AppLaunchProfileRepository.kt",
+    "        if (profile.mode != Mode.FREEFORM) return null",
+    "        if (profile.mode == Mode.SYSTEM) return null",
+    "allow fullscreen profile to request display bounds",
+)
 replace_once(
     "app/src/main/kotlin/io/github/lujinxin/nextep/productivity/AppLaunchProfileRepository.kt",
     '''        val width = (profile.widthDp * density).toInt().coerceAtLeast(320)\n        val height = (profile.heightDp * density).toInt().coerceAtLeast(320)\n        val screenWidth = metrics.widthPixels.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels\n        val screenHeight = metrics.heightPixels.takeIf { it > 0 } ?: context.resources.displayMetrics.heightPixels\n        val left = ((screenWidth - width) / 2).coerceAtLeast(0)\n        val top = ((screenHeight - height) / 2).coerceAtLeast(0)\n        return ActivityOptions.makeBasic().setLaunchBounds(Rect(left, top, left + width, top + height)).toBundle()\n''',
@@ -159,7 +135,7 @@ replace_once(
 replace_once(
     "app/src/main/kotlin/io/github/lujinxin/nextep/productivity/GlobalDockService.kt",
     'import android.view.WindowManager\nimport android.widget.Button\n',
-    'import android.view.WindowManager\nimport android.view.View\nimport android.widget.Button\nimport android.widget.HorizontalScrollView\n',
+    'import android.view.WindowManager\nimport android.view.View\nimport android.widget.Button\nimport android.widget.FrameLayout\nimport android.widget.HorizontalScrollView\n',
     "import horizontal dock scrolling",
 )
 replace_once(
@@ -177,7 +153,7 @@ replace_once(
 replace_once(
     "app/src/main/kotlin/io/github/lujinxin/nextep/productivity/GlobalDockService.kt",
     '''        val params = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, dp(64), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,\n            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,\n            PixelFormat.TRANSLUCENT).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = dp(24) }\n        runCatching { windowManager?.addView(row, params); panel = row; panelAttached = true }\n''',
-    '''        val scroller = HorizontalScrollView(this).apply {\n            isHorizontalScrollBarEnabled = false\n            addView(row, HorizontalScrollView.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.MATCH_PARENT))\n        }\n        val availableWidth = (resources.displayMetrics.widthPixels - dp(24)).coerceAtLeast(dp(240))\n        val params = WindowManager.LayoutParams(availableWidth, dp(64), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,\n            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,\n            PixelFormat.TRANSLUCENT).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = dp(24) }\n        runCatching { windowManager?.addView(scroller, params); panel = scroller; panelAttached = true }\n''',
+    '''        val scroller = HorizontalScrollView(this).apply {\n            isHorizontalScrollBarEnabled = false\n            addView(row, FrameLayout.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.MATCH_PARENT))\n        }\n        val availableWidth = (resources.displayMetrics.widthPixels - dp(24)).coerceAtLeast(dp(240))\n        val params = WindowManager.LayoutParams(availableWidth, dp(64), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,\n            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,\n            PixelFormat.TRANSLUCENT).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = dp(24) }\n        runCatching { windowManager?.addView(scroller, params); panel = scroller; panelAttached = true }\n''',
     "constrain global dock width and allow scroll",
 )
 
