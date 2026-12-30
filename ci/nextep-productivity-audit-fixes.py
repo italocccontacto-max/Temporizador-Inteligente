@@ -279,6 +279,106 @@ class ExternalPluginPolicyTest {
 }
 ''', encoding="utf-8")
 
+# Freeform window bounds must stay inside the usable display area on narrow Moto G06 portrait screens.
+replace_once(
+    "app/src/main/kotlin/io/github/lujinxin/nextep/productivity/AppLaunchProfileRepository.kt",
+    "/** Per-package window policy, persisted independently of the workspace's own slot geometry. */\nclass AppLaunchProfileRepository(context: Context) {",
+    """internal object LaunchBoundsPolicy {
+    data class Bounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
+
+    fun calculate(
+        screenWidthPx: Int,
+        screenHeightPx: Int,
+        density: Float,
+        widthDp: Int,
+        heightDp: Int,
+        fullscreen: Boolean,
+    ): Bounds {
+        val width = screenWidthPx.coerceAtLeast(1)
+        val height = screenHeightPx.coerceAtLeast(1)
+        if (fullscreen) return Bounds(0, 0, width, height)
+        val margin = (16f * density.coerceAtLeast(0.1f)).toInt().coerceAtLeast(1)
+        val maxWidth = (width - 2 * margin).coerceAtLeast(1)
+        val maxHeight = (height - 2 * margin).coerceAtLeast(1)
+        val requestedWidth = (widthDp * density).toInt().coerceAtLeast(1)
+        val requestedHeight = (heightDp * density).toInt().coerceAtLeast(1)
+        val boundedWidth = requestedWidth.coerceAtMost(maxWidth)
+        val boundedHeight = requestedHeight.coerceAtMost(maxHeight)
+        val left = ((width - boundedWidth) / 2).coerceAtLeast(0)
+        val top = ((height - boundedHeight) / 2).coerceAtLeast(0)
+        return Bounds(left, top, left + boundedWidth, top + boundedHeight)
+    }
+}
+
+/** Per-package window policy, persisted independently of the workspace's own slot geometry. */
+class AppLaunchProfileRepository(context: Context) {""",
+    "add Moto G06 safe launch bounds policy",
+)
+replace_once(
+    "app/src/main/kotlin/io/github/lujinxin/nextep/productivity/AppLaunchProfileRepository.kt",
+    """        val bounds = if (profile.mode == Mode.FULLSCREEN) {
+            // Request full-display task bounds. Android/OEM windowing policy may still override this request.
+            Rect(0, 0, screenWidth, screenHeight)
+        } else {
+            val width = (profile.widthDp * density).toInt().coerceAtLeast(320)
+            val height = (profile.heightDp * density).toInt().coerceAtLeast(320)
+            val left = ((screenWidth - width) / 2).coerceAtLeast(0)
+            val top = ((screenHeight - height) / 2).coerceAtLeast(0)
+            Rect(left, top, left + width, top + height)
+        }
+        return ActivityOptions.makeBasic().setLaunchBounds(bounds).toBundle()
+""",
+    """        val requested = LaunchBoundsPolicy.calculate(
+            screenWidthPx = screenWidth,
+            screenHeightPx = screenHeight,
+            density = density,
+            widthDp = profile.widthDp,
+            heightDp = profile.heightDp,
+            fullscreen = profile.mode == Mode.FULLSCREEN,
+        )
+        // These are requests: Android/OEM freeform and task policies can still override them.
+        val bounds = Rect(requested.left, requested.top, requested.right, requested.bottom)
+        return ActivityOptions.makeBasic().setLaunchBounds(bounds).toBundle()
+""",
+    "clamp freeform window bounds to display",
+)
+bounds_test = ROOT / "app/src/test/kotlin/io/github/lujinxin/nextep/productivity/LaunchBoundsPolicyTest.kt"
+bounds_test.write_text('''package io.github.lujinxin.nextep.productivity
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class LaunchBoundsPolicyTest {
+    @Test fun portraitWindowCannotExceedDisplayWidth() {
+        val bounds = LaunchBoundsPolicy.calculate(400, 800, 1f, 620, 760, fullscreen = false)
+        assertEquals(16, bounds.left)
+        assertEquals(384, bounds.right)
+        assertEquals(368, bounds.right - bounds.left)
+        assertEquals(800, 800)
+    }
+
+    @Test fun shortDisplayClampsRequestedHeight() {
+        val bounds = LaunchBoundsPolicy.calculate(400, 600, 1f, 620, 760, fullscreen = false)
+        assertEquals(568, bounds.bottom - bounds.top)
+        assertEquals(16, bounds.top)
+        assertEquals(584, bounds.bottom)
+    }
+
+    @Test fun fullscreenRequestsEntireDisplay() {
+        val bounds = LaunchBoundsPolicy.calculate(400, 800, 1f, 620, 760, fullscreen = true)
+        assertEquals(LaunchBoundsPolicy.Bounds(0, 0, 400, 800), bounds)
+    }
+
+    @Test fun negativeDimensionsAreSafelyReducedToVisibleBounds() {
+        val bounds = LaunchBoundsPolicy.calculate(20, 20, 1f, 620, 760, fullscreen = false)
+        assertEquals(1, bounds.right - bounds.left)
+        assertEquals(1, bounds.bottom - bounds.top)
+        assertEquals(0, bounds.left)
+        assertEquals(0, bounds.top)
+    }
+}
+''', encoding="utf-8")
+
 test_path = ROOT / "app/src/test/kotlin/io/github/lujinxin/nextep/productivity/ProductivityQueryParsingTest.kt"
 test_path.parent.mkdir(parents=True, exist_ok=True)
 test_path.write_text('''package io.github.lujinxin.nextep.productivity\n\nimport org.junit.Assert.assertEquals\nimport org.junit.Assert.assertNull\nimport org.junit.Test\n\nclass ProductivityQueryParsingTest {\n    @Test fun minutesConvertToSeconds() {\n        assertEquals(300, ProductivityQueryParsing.timerSeconds("temporizador 5 minutos"))\n        assertEquals(300, ProductivityQueryParsing.timerSeconds("timer 5 min"))\n    }\n\n    @Test fun hoursConvertToSeconds() {\n        assertEquals(3600, ProductivityQueryParsing.timerSeconds("temporizador 1 hora"))\n        assertEquals(7200, ProductivityQueryParsing.timerSeconds("timer 2h"))\n    }\n\n    @Test fun bareAndSecondDurationsRemainSeconds() {\n        assertEquals(5, ProductivityQueryParsing.timerSeconds("temporizador 5"))\n        assertEquals(30, ProductivityQueryParsing.timerSeconds("timer 30 segundos"))\n    }\n\n    @Test fun durationIsCappedAtOneDayWithoutOverflow() {\n        assertEquals(86400, ProductivityQueryParsing.timerSeconds("timer 25 horas"))\n        assertEquals(86400, ProductivityQueryParsing.timerSeconds("timer 9223372036854775807 horas"))\n    }\n\n    @Test fun invalidTimerInputIsRejected() {\n        assertNull(ProductivityQueryParsing.timerSeconds("temporizador cinco minutos"))\n        assertNull(ProductivityQueryParsing.timerSeconds("timer 5 bananas"))\n    }\n\n    @Test fun percentageIsNormalizedAsDivisionByOneHundred() {\n        assertEquals("10/100+5", ProductivityQueryParsing.normalizePercentages("10%+5"))\n        assertEquals("100*10/100", ProductivityQueryParsing.normalizePercentages("100*10 %"))\n    }\n}\n''', encoding="utf-8")
