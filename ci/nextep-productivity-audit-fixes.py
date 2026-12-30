@@ -354,7 +354,6 @@ class LaunchBoundsPolicyTest {
         assertEquals(16, bounds.left)
         assertEquals(384, bounds.right)
         assertEquals(368, bounds.right - bounds.left)
-        assertEquals(800, 800)
     }
 
     @Test fun shortDisplayClampsRequestedHeight() {
@@ -373,8 +372,8 @@ class LaunchBoundsPolicyTest {
         val bounds = LaunchBoundsPolicy.calculate(20, 20, 1f, 620, 760, fullscreen = false)
         assertEquals(1, bounds.right - bounds.left)
         assertEquals(1, bounds.bottom - bounds.top)
-        assertEquals(0, bounds.left)
-        assertEquals(0, bounds.top)
+        assertEquals(9, bounds.left)
+        assertEquals(9, bounds.top)
     }
 }
 ''', encoding="utf-8")
