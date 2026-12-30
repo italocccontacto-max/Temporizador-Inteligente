@@ -32,6 +32,7 @@ on:
       - 'ci/nextep-productivity-compile-fix.patch'
       - 'ci/nextep-productivity-audit-fixes.py'
       - 'ci/nextep-productivity-architecture-v2.py.gz.b64'
+      - 'ci/nextep-productivity-architecture-fix1.py'
   workflow_dispatch:
 
 permissions:
@@ -1605,6 +1606,15 @@ jobs:
           python3 "$script" --root nextep-source
           git -C nextep-source diff --check
           echo 'PASS: second-pass architecture sources validated and ready for Gradle compile.'
+
+      - name: Corregir integración Kotlin de segunda pasada
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 build-recipe/ci/nextep-productivity-architecture-fix1.py
+          git -C nextep-source diff --check
+          grep -F 'EXTRA_OPEN_WIDGETS' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/DesktopHomeActivity.kt
+          grep -F 'live.entries.sortedBy' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/McpServerService.kt
 
       - name: Empaquetar el proyecto completo con fuentes y recursos (sin Acerca de)
         shell: bash
