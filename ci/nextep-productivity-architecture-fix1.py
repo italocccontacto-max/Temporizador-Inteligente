@@ -29,7 +29,7 @@ def main() -> None:
         "}\n"
     )
     count = source.count(marker)
-    if count != 1 or "EXTRA_OPEN_WIDGETS" in source:
+    if count != 1 or "const val EXTRA_OPEN_WIDGETS" in source:
         raise SystemExit("Declare widget-navigation intent constant: source anchor drift or duplicate constant.")
     home.write_text(source.replace(marker, companion, 1), encoding="utf-8")
 
