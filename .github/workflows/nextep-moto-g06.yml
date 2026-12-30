@@ -31,6 +31,7 @@ on:
       - 'ci/nextep-productivity-patch.parts/**'
       - 'ci/nextep-productivity-compile-fix.patch'
       - 'ci/nextep-productivity-audit-fixes.py'
+      - 'ci/nextep-productivity-architecture-v2.py.gz.b64'
   workflow_dispatch:
 
 permissions:
@@ -1587,6 +1588,23 @@ jobs:
           grep -F 'versionCode = 35' nextep-source/app/build.gradle.kts
           grep -F 'versionName = "2.3.7-moto-g06-es-glass-panes43-productivity"' nextep-source/app/build.gradle.kts
           grep -Fx 'versionCode=35' nextep-source/app/src/main/resources/META-INF/xposed/module.prop
+
+      - name: Aplicar segunda pasada de arquitectura NeXtep
+        shell: bash
+        run: |
+          set -euo pipefail
+          encoded=/tmp/nextep-productivity-architecture.py.gz.b64
+          compressed=/tmp/nextep-productivity-architecture.py.gz
+          script=/tmp/nextep-productivity-architecture.py
+          cat build-recipe/ci/nextep-productivity-architecture-v2.py.gz.b64 > "$encoded"
+          echo 'df2659426a64f9cb27d72dc432d0092c31e728689c098032e8a707536f956062  '"$encoded" | sha256sum --check -
+          base64 --decode "$encoded" > "$compressed"
+          gzip -t "$compressed"
+          gzip --decompress --stdout "$compressed" > "$script"
+          python3 -m py_compile "$script"
+          python3 "$script" --root nextep-source
+          git -C nextep-source diff --check
+          echo 'PASS: second-pass architecture sources validated and ready for Gradle compile.'
 
       - name: Empaquetar el proyecto completo con fuentes y recursos (sin Acerca de)
         shell: bash
