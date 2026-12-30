@@ -32,7 +32,7 @@ internal object SearchRankingPolicy {
     fun score(query: String, candidate: String): Int {
         val q = normalize(query)
         val c = normalize(candidate)
-        if (q.isEmpty() || c.isEmpty()) return 0
+        if (q.isEmpty() || c.isEmpty() || q.length < 2) return 0
         if (q == c) return 1_000
         if (c.startsWith(q)) return 900 - (c.length - q.length).coerceAtMost(100)
         val queryTokens = q.split(' ').filter(String::isNotBlank)
@@ -177,7 +177,8 @@ class SearchRankingPolicyTest {
         assertTrue(SearchRankingPolicy.score("spotfy", "Spotify") > 0)
         assertTrue(SearchRankingPolicy.score("whatsap", "WhatsApp") > 0)
         assertEquals(0, SearchRankingPolicy.score("xyzzq", "Gmail"))
-        assertEquals(0, SearchRankingPolicy.score("sp", "Spotify"))
+        assertTrue(SearchRankingPolicy.score("sp", "Spotify") > 0)
+        assertEquals(0, SearchRankingPolicy.score("s", "Spotify"))
     }
 
     @Test fun everyTermMustMatchForMultiWordQueries() {
