@@ -1593,7 +1593,7 @@ jobs:
           git -C nextep-source diff --check
           grep -F 'versionCode = 35' nextep-source/app/build.gradle.kts
           grep -F 'versionName = "2.3.7-moto-g06-es-glass-panes43-productivity"' nextep-source/app/build.gradle.kts
-          grep -Fx 'versionCode=36' nextep-source/app/src/main/resources/META-INF/xposed/module.prop
+          grep -Fx 'versionCode=35' nextep-source/app/src/main/resources/META-INF/xposed/module.prop
 
       - name: Aplicar segunda pasada de arquitectura NeXtep
         shell: bash
@@ -1852,7 +1852,7 @@ jobs:
           "$bt/aapt" dump badging "$apk" | tee /tmp/apk-badging.txt
           grep -F "package: name='io.github.lujinxin.nextep' versionCode='36' versionName='2.3.8-moto-g06-es-glass-panes43-productivity'" /tmp/apk-badging.txt
           unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'version=2.3.8-moto-g06-es-glass-panes43-productivity'
-          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'versionCode=35'
+          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'versionCode=36'
           "$bt/aapt" dump resources "$apk" | tee /tmp/apk-resources.txt >/dev/null
           grep -F 'nextep_glass_backdrop' /tmp/apk-resources.txt
           "$bt/zipalign" -c -v 4 "$apk"
