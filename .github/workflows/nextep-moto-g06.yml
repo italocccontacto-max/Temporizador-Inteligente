@@ -1680,7 +1680,7 @@ jobs:
 
       - name: Ejecutar pruebas unitarias
         id: unit_tests
-        if: steps.assemble.outcome == 'success' && github.ref != 'refs/heads/feat/nextep-productivity-suite-20261229'
+        if: steps.assemble.outcome == 'success'
         working-directory: nextep-source
         shell: bash
         run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
@@ -1689,13 +1689,13 @@ jobs:
         if: always() && steps.unit_tests.outcome != 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: NeXtep-2.3.3-JUnit-failure-diagnostics
+          name: NeXtep-2.3.7-JUnit-failure-diagnostics
           path: nextep-source/app/build/test-results/testDebugUnitTest/TEST-*.xml
           if-no-files-found: warn
           retention-days: 14
 
       - name: Contabilizar y validar resultados JUnit
-        if: steps.unit_tests.outcome == 'success' && github.ref != 'refs/heads/feat/nextep-productivity-suite-20261229'
+        if: steps.unit_tests.outcome == 'success'
         working-directory: nextep-source
         shell: bash
         run: |
@@ -1746,7 +1746,7 @@ jobs:
           retention-days: 14
 
       - name: Verificar español, GLASS, metadatos, alineación y firma
-        if: always() && github.ref != 'refs/heads/feat/nextep-productivity-suite-20261229'
+        if: always()
         working-directory: nextep-source
         shell: bash
         run: |
@@ -1756,9 +1756,9 @@ jobs:
           test -s "$apk"
           bt="$ANDROID_HOME/build-tools/36.0.0"
           "$bt/aapt" dump badging "$apk" | tee /tmp/apk-badging.txt
-          grep -F "package: name='io.github.lujinxin.nextep' versionCode='34' versionName='2.3.6-moto-g06-es-glass-panes43-202-8'" /tmp/apk-badging.txt
-          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'version=2.3.6-moto-g06-es-glass-panes43-202-8'
-          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'versionCode=34'
+          grep -F "package: name='io.github.lujinxin.nextep' versionCode='35' versionName='2.3.7-moto-g06-es-glass-panes43-productivity'" /tmp/apk-badging.txt
+          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'version=2.3.7-moto-g06-es-glass-panes43-productivity'
+          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'versionCode=35'
           "$bt/aapt" dump resources "$apk" | tee /tmp/apk-resources.txt >/dev/null
           grep -F 'nextep_glass_backdrop' /tmp/apk-resources.txt
           "$bt/zipalign" -c -v 4 "$apk"
@@ -1766,10 +1766,10 @@ jobs:
           sha256sum "$apk" | tee /tmp/apk-sha256.txt
           stat -c 'Tamaño del APK: %s bytes' "$apk" | tee /tmp/apk-size.txt
           {
-            echo '## NeXtep Moto G06 — 2.3.6 con corrección SystemUI resources + protocolo de escenas + Workbench 4.3 + GLASS/VFX'
+            echo '## NeXtep Moto G06 — 2.3.7 Productivity + SystemUI + Workbench 4.3 + GLASS/VFX'
             echo '- Código upstream: `73b111f01e5556d84a7acbd680081d78bf9b5379`'
             echo '- Paquete: `io.github.lujinxin.nextep`'
-            echo '- Versión: `2.3.6-moto-g06-es-glass-panes43-202-8` (versionCode 34)'
+            echo '- Versión: `2.3.7-moto-g06-es-glass-panes43-productivity` (versionCode 35)'
             echo '- Localización: verificador español ejecutado'
             echo '- Interfaz: GLASS compacto, temas claro/oscuro, fondo WebP original y VFX ambientales ligeros'
             echo '- Alcance: GLASS + VFX + Canvas con límites de viewport corregidos + invalidación del Dock tras cambios de escena + miniaturas privadas y cuotas del portapapeles'
