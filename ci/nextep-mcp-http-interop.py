@@ -177,7 +177,8 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
 
 def main() -> None:
     service = ROOT / "app/src/main/kotlin/io/github/lujinxin/nextep/productivity/McpServerService.kt"
-    old = '            val violation = McpProtocolPolicy.validate(headers, protocolVersion, capabilitiesPresent)\n'
+    source = service.read_text(encoding="utf-8")
+    old = '            val violation = McpProtocolPolicy.validate(headers, protocolVersion, capabilitiesPresent)\\n'
     new = '''            val expectedName = when (method) {
                 "tools/call", "prompts/get" -> params.optString("name").takeIf { it.isNotBlank() }
                 "resources/read" -> params.optString("uri").takeIf { it.isNotBlank() }
@@ -185,10 +186,18 @@ def main() -> None:
             }
             val violation = McpProtocolPolicy.validate(method, headers, protocolVersion, expectedName, capabilitiesPresent)
 '''
-    replace_once(service, old, new, "Restore mandatory standard MCP HTTP header validation")
+    if source.count(old) == 1:
+        service.write_text(source.replace(old, new, 1), encoding="utf-8")
+    elif source.count("val expectedName = when (method)") == 1 and source.count(
+        "McpProtocolPolicy.validate(method, headers, protocolVersion, expectedName, capabilitiesPresent)"
+    ) == 1:
+        # Earlier CI recipes may already have applied this exact transformation.
+        pass
+    else:
+        raise SystemExit("MCP service is neither in the legacy nor the expected stateless validation state.")
     (ROOT / "app/src/main/kotlin/io/github/lujinxin/nextep/productivity/McpProtocolPolicy.kt").write_text(POLICY, encoding="utf-8")
     (ROOT / "app/src/test/kotlin/io/github/lujinxin/nextep/productivity/McpProtocolPolicyTest.kt").write_text(TESTS, encoding="utf-8")
-    print("PASS: required MCP-Protocol-Version, Mcp-Method and applicable Mcp-Name headers are validated against each stateless request.")
+    print("PASS: idempotent MCP 2026-07-28 validation with protocol, method and applicable name headers.")
 
 if __name__ == "__main__":
     main()
