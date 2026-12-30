@@ -1,4 +1,4 @@
-# v2.4.0 desktop, search and RemoteInput completion — 2026-12-30
+# v2.4.1 desktop/search/notifications and MCP MRTR fix — 2026-12-30
 name: Build NeXtep para Moto G06 — GLASS naranja
 
 on:
@@ -40,6 +40,7 @@ on:
       - 'ci/nextep-productivity-completion-pass.py'
       - 'ci/nextep-productivity-desktop-search-pass.py'
       - 'ci/nextep-notification-remoteinput-pass.py'
+      - 'ci/nextep-mcp-mrtr-retry-fix.py'
   workflow_dispatch:
 
 permissions:
@@ -1702,6 +1703,18 @@ jobs:
           grep -F 'versionCode = 38' nextep-source/app/build.gradle.kts
           echo 'PASS: text/data RemoteInput processing, MIME validation and URI-grant handoff.'
 
+      - name: Corregir continuidad MRTR con IDs JSON-RPC nuevos
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 build-recipe/ci/nextep-mcp-mrtr-retry-fix.py
+          git -C nextep-source diff --check
+          grep -F 'fun issue(secret: String, toolName: String' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/McpMrtrState.kt
+          grep -F 'acceptsRetryWithANewJsonRpcRequestId' nextep-source/app/src/test/kotlin/io/github/lujinxin/nextep/productivity/McpMrtrStateTest.kt
+          grep -F 'not bound to this operation' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/McpServerService.kt
+          grep -F 'versionCode = 39' nextep-source/app/build.gradle.kts
+          echo 'PASS: MRTR state survives fresh request IDs and remains principal/tool/arguments-bound and single-use.'
+
       - name: Empaquetar el proyecto completo con fuentes y recursos (sin Acerca de)
         shell: bash
         working-directory: nextep-source
@@ -1862,7 +1875,7 @@ jobs:
         if: steps.unit_tests.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: NeXtep-2.4.0-UnitTestReports
+          name: NeXtep-2.4.1-UnitTestReports
           path: nextep-source/app/build/test-results/testDebugUnitTest/TEST-*.xml
           if-no-files-found: error
           retention-days: 14
@@ -1878,9 +1891,9 @@ jobs:
           test -s "$apk"
           bt="$ANDROID_HOME/build-tools/36.0.0"
           "$bt/aapt" dump badging "$apk" | tee /tmp/apk-badging.txt
-          grep -F "package: name='io.github.lujinxin.nextep' versionCode='38' versionName='2.4.0-moto-g06-es-glass-panes43-productivity'" /tmp/apk-badging.txt
-          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'version=2.4.0-moto-g06-es-glass-panes43-productivity'
-          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'versionCode=38'
+          grep -F "package: name='io.github.lujinxin.nextep' versionCode='39' versionName='2.4.1-moto-g06-es-glass-panes43-productivity'" /tmp/apk-badging.txt
+          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'version=2.4.1-moto-g06-es-glass-panes43-productivity'
+          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'versionCode=39'
           "$bt/aapt" dump resources "$apk" | tee /tmp/apk-resources.txt >/dev/null
           grep -F 'nextep_glass_backdrop' /tmp/apk-resources.txt
           "$bt/zipalign" -c -v 4 "$apk"
@@ -1888,10 +1901,10 @@ jobs:
           sha256sum "$apk" | tee /tmp/apk-sha256.txt
           stat -c 'Tamaño del APK: %s bytes' "$apk" | tee /tmp/apk-size.txt
           {
-            echo '## NeXtep Moto G06 — 2.4.0 Desktop + Search + Notifications + SystemUI + GLASS/VFX'
+            echo '## NeXtep Moto G06 — 2.4.1 Desktop + Search + Notifications + MRTR + SystemUI + GLASS/VFX'
             echo '- Código upstream: `73b111f01e5556d84a7acbd680081d78bf9b5379`'
             echo '- Paquete: `io.github.lujinxin.nextep`'
-            echo '- Versión: `2.4.0-moto-g06-es-glass-panes43-productivity` (versionCode 38)'
+            echo '- Versión: `2.4.1-moto-g06-es-glass-panes43-productivity` (versionCode 39)'
             echo '- Localización: verificador español ejecutado'
             echo '- Interfaz: GLASS compacto, temas claro/oscuro, fondo WebP original y VFX ambientales ligeros'
             echo '- Alcance: GLASS + VFX + Canvas con límites de viewport corregidos + invalidación del Dock tras cambios de escena + miniaturas privadas y cuotas del portapapeles'
@@ -1904,7 +1917,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: NeXtep-Moto-G06-Android15-Workbench43-GLASS-2.4.0-FIRMWARE-202-8-debug-APK
+          name: NeXtep-Moto-G06-Android15-Workbench43-GLASS-2.4.1-FIRMWARE-202-8-debug-APK
           path: nextep-source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: warn
           retention-days: 14
