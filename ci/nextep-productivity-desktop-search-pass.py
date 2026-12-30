@@ -110,39 +110,38 @@ replace_region(search,
         val prefs = context.getSharedPreferences("nextep_search_files", Context.MODE_PRIVATE)
         val trees = buildList {
             addAll(runCatching { prefs.getStringSet("tree_uris", emptySet()).orEmpty() }.getOrDefault(emptySet()))
-            prefs.getString("tree_uri", null)?.let(::add)
+            prefs.getString("tree_uri", null)?.let { add(it) }
         }.distinct()
         if (trees.isEmpty()) return
-        val documents = android.provider.DocumentsContract
         val visited = HashSet<String>()
         var fileMatches = out.count { it.category == "file" }
         for (encodedTree in trees) {
             if (visited.size >= MAX_DOCUMENT_SCAN_NODES || fileMatches >= MAX_DOCUMENT_RESULTS) break
             runCatching {
                 val tree = Uri.parse(encodedTree)
-                val rootId = documents.getTreeDocumentId(tree)
+                val rootId = android.provider.DocumentsContract.getTreeDocumentId(tree)
                 val queue = java.util.ArrayDeque<Pair<String, Int>>()
                 queue.addLast(rootId to 0)
                 while (queue.isNotEmpty() && visited.size < MAX_DOCUMENT_SCAN_NODES && fileMatches < MAX_DOCUMENT_RESULTS) {
                     val (parentId, depth) = queue.removeFirst()
                     if (depth > MAX_DOCUMENT_DEPTH) continue
-                    val children = documents.buildChildDocumentsUriUsingTree(tree, parentId)
+                    val children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
                     context.contentResolver.query(children,
                         arrayOf(
-                            documents.Document.COLUMN_DOCUMENT_ID,
-                            documents.Document.COLUMN_DISPLAY_NAME,
-                            documents.Document.COLUMN_MIME_TYPE,
+                            android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                            android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                            android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE,
                         ), null, null,
-                        documents.Document.COLUMN_DISPLAY_NAME + " COLLATE NOCASE")?.use { cursor ->
+                        android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME + " COLLATE NOCASE")?.use { cursor ->
                         while (cursor.moveToNext() && visited.size < MAX_DOCUMENT_SCAN_NODES && fileMatches < MAX_DOCUMENT_RESULTS) {
                             val id = cursor.getString(0) ?: continue
                             if (!visited.add(encodedTree + "::" + id)) continue
                             val name = cursor.getString(1).orEmpty()
                             val mime = cursor.getString(2) ?: "application/octet-stream"
-                            if (mime == documents.Document.MIME_TYPE_DIR) {
+                            if (mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) {
                                 if (depth < MAX_DOCUMENT_DEPTH) queue.addLast(id to depth + 1)
                             } else if (name.contains(query, ignoreCase = true)) {
-                                val item = documents.buildDocumentUriUsingTree(tree, id)
+                                val item = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id)
                                 out += Result(name, mime, "file", Intent(Intent.ACTION_VIEW)
                                     .setDataAndType(item, mime)
                                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
