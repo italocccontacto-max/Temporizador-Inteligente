@@ -1568,57 +1568,7 @@ jobs:
           git -C nextep-source apply --check "$patch"
           git -C nextep-source apply "$patch"
           git -C nextep-source diff --check
-          cat > /tmp/nextep-productivity-compile-fix.patch <<'PATCH'
---- a/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/ExternalSearchPluginRegistry.kt
-+++ b/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/ExternalSearchPluginRegistry.kt
-@@ -24,7 +24,7 @@
-             pm.queryIntentContentProviders(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()))
-         }.getOrDefault(emptyList())
-         return matches.mapNotNull { resolve ->
--            val info = resolve.provider ?: return@mapNotNull null
-+            val info = resolve.providerInfo ?: return@mapNotNull null
-             if (!info.exported || info.authority.isNullOrBlank()) return@mapNotNull null
-             val enabled = runCatching { info.metaData?.getBoolean(META_ENABLED, false) == true }.getOrDefault(false)
-             if (!enabled) return@mapNotNull null
---- a/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/NotificationCenterActivity.kt
-+++ b/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/NotificationCenterActivity.kt
-@@ -1,5 +1,6 @@
- package io.github.lujinxin.nextep.productivity
- 
-+import android.app.Notification
- import android.app.RemoteInput
- import android.content.ClipData
- import android.content.ClipboardManager
-@@ -68,7 +69,7 @@
-     }
- 
-     private fun invokeAction(action: Notification.Action, sbn: StatusBarNotification) {
--        val remoteInputs = action.remoteInputs.orEmpty()
-+        val remoteInputs: Array<RemoteInput> = action.remoteInputs ?: emptyArray()
-         if (remoteInputs.isEmpty()) {
-             runCatching { action.actionIntent.send() }.onFailure { showError(it.message) }
-             return
-@@ -77,10 +78,15 @@
-         AlertDialog.Builder(this).setTitle("Responder a ${sbn.packageName}").setView(input)
-             .setPositiveButton("Enviar") { _, _ ->
-                 runCatching {
--                    val fillIn = Intent()
--                    val results = Bundle().apply { remoteInputs.firstOrNull()?.let { putCharSequence(it.resultKey, input.text.toString()) } }
--                    RemoteInput.addResultsToIntent(remoteInputs, fillIn, results)
--                    action.actionIntent.send(this, 0, fillIn)
-+                    val fillInIntent = Intent()
-+                    val reply = input.text.toString()
-+                    val results = Bundle().apply {
-+                        remoteInputs.firstOrNull()?.let { remoteInput ->
-+                            putCharSequence(remoteInput.resultKey, reply)
-+                        }
-+                    }
-+                    RemoteInput.addResultsToIntent(remoteInputs, fillInIntent, results)
-+                    action.actionIntent.send(this, 0, fillInIntent)
-                 }.onFailure { showError(it.message) }
-             }.setNegativeButton("Cancelar", null).show()
-     }
-PATCH
+          echo 'LS0tIGEvYXBwL3NyYy9tYWluL2tvdGxpbi9pby9naXRodWIvbHVqaW54aW4vbmV4dGVwL3Byb2R1Y3Rpdml0eS9FeHRlcm5hbFNlYXJjaFBsdWdpblJlZ2lzdHJ5Lmt0CisrKyBiL2FwcC9zcmMvbWFpbi9rb3RsaW4vaW8vZ2l0aHViL2x1amlueGluL25leHRlcC9wcm9kdWN0aXZpdHkvRXh0ZXJuYWxTZWFyY2hQbHVnaW5SZWdpc3RyeS5rdApAQCAtMjQsNyArMjQsNyBAQAogICAgICAgICAgICAgcG0ucXVlcnlJbnRlbnRDb250ZW50UHJvdmlkZXJzKGludGVudCwgUGFja2FnZU1hbmFnZXIuUmVzb2x2ZUluZm9GbGFncy5vZihQYWNrYWdlTWFuYWdlci5NQVRDSF9BTEwudG9Mb25nKCkpKQogICAgICAgICB9LmdldE9yRGVmYXVsdChlbXB0eUxpc3QoKSkKICAgICAgICAgcmV0dXJuIG1hdGNoZXMubWFwTm90TnVsbCB7IHJlc29sdmUgLT4KLSAgICAgICAgICAgIHZhbCBpbmZvID0gcmVzb2x2ZS5wcm92aWRlciA/OiByZXR1cm5AbWFwTm90TnVsbCBudWxsCisgICAgICAgICAgICB2YWwgaW5mbyA9IHJlc29sdmUucHJvdmlkZXJJbmZvID86IHJldHVybkBtYXBOb3ROdWxsIG51bGwKICAgICAgICAgICAgIGlmICghaW5mby5leHBvcnRlZCB8fCBpbmZvLmF1dGhvcml0eS5pc051bGxPckJsYW5rKCkpIHJldHVybkBtYXBOb3ROdWxsIG51bGwKICAgICAgICAgICAgIHZhbCBlbmFibGVkID0gcnVuQ2F0Y2hpbmcgeyBpbmZvLm1ldGFEYXRhPy5nZXRCb29sZWFuKE1FVEFfRU5BQkxFRCwgZmFsc2UpID09IHRydWUgfS5nZXRPckRlZmF1bHQoZmFsc2UpCiAgICAgICAgICAgICBpZiAoIWVuYWJsZWQpIHJldHVybkBtYXBOb3ROdWxsIG51bGwKLS0tIGEvYXBwL3NyYy9tYWluL2tvdGxpbi9pby9naXRodWIvbHVqaW54aW4vbmV4dGVwL3Byb2R1Y3Rpdml0eS9Ob3RpZmljYXRpb25DZW50ZXJBY3Rpdml0eS5rdAorKysgYi9hcHAvc3JjL21haW4va290bGluL2lvL2dpdGh1Yi9sdWppbnhpbi9uZXh0ZXAvcHJvZHVjdGl2aXR5L05vdGlmaWNhdGlvbkNlbnRlckFjdGl2aXR5Lmt0CkBAIC0xLDUgKzEsNiBAQAogcGFja2FnZSBpby5naXRodWIubHVqaW54aW4ubmV4dGVwLnByb2R1Y3Rpdml0eQogCitpbXBvcnQgYW5kcm9pZC5hcHAuTm90aWZpY2F0aW9uCiBpbXBvcnQgYW5kcm9pZC5hcHAuUmVtb3RlSW5wdXQKIGltcG9ydCBhbmRyb2lkLmNvbnRlbnQuQ2xpcERhdGEKIGltcG9ydCBhbmRyb2lkLmNvbnRlbnQuQ2xpcGJvYXJkTWFuYWdlcgpAQCAtNjgsNyArNjksNyBAQAogICAgIH0KIAogICAgIHByaXZhdGUgZnVuIGludm9rZUFjdGlvbihhY3Rpb246IE5vdGlmaWNhdGlvbi5BY3Rpb24sIHNibjogU3RhdHVzQmFyTm90aWZpY2F0aW9uKSB7Ci0gICAgICAgIHZhbCByZW1vdGVJbnB1dHMgPSBhY3Rpb24ucmVtb3RlSW5wdXRzLm9yRW1wdHkoKQorICAgICAgICB2YWwgcmVtb3RlSW5wdXRzOiBBcnJheTxSZW1vdGVJbnB1dD4gPSBhY3Rpb24ucmVtb3RlSW5wdXRzID86IGVtcHR5QXJyYXkoKQogICAgICAgICBpZiAocmVtb3RlSW5wdXRzLmlzRW1wdHkoKSkgewogICAgICAgICAgICAgcnVuQ2F0Y2hpbmcgeyBhY3Rpb24uYWN0aW9uSW50ZW50LnNlbmQoKSB9Lm9uRmFpbHVyZSB7IHNob3dFcnJvcihpdC5tZXNzYWdlKSB9CiAgICAgICAgICAgICByZXR1cm4KQEAgLTc3LDEwICs3OCwxNSBAQAogICAgICAgICBBbGVydERpYWxvZy5CdWlsZGVyKHRoaXMpLnNldFRpdGxlKCJSZXNwb25kZXIgYSAke3Nibi5wYWNrYWdlTmFtZX0iKS5zZXRWaWV3KGlucHV0KQogICAgICAgICAgICAgLnNldFBvc2l0aXZlQnV0dG9uKCJFbnZpYXIiKSB7IF8sIF8gLT4KICAgICAgICAgICAgICAgICBydW5DYXRjaGluZyB7Ci0gICAgICAgICAgICAgICAgICAgIHZhbCBmaWxsSW4gPSBJbnRlbnQoKQotICAgICAgICAgICAgICAgICAgICB2YWwgcmVzdWx0cyA9IEJ1bmRsZSgpLmFwcGx5IHsgcmVtb3RlSW5wdXRzLmZpcnN0T3JOdWxsKCk/LmxldCB7IHB1dENoYXJTZXF1ZW5jZShpdC5yZXN1bHRLZXksIGlucHV0LnRleHQudG9TdHJpbmcoKSkgfSB9Ci0gICAgICAgICAgICAgICAgICAgIFJlbW90ZUlucHV0LmFkZFJlc3VsdHNUb0ludGVudChyZW1vdGVJbnB1dHMsIGZpbGxJbiwgcmVzdWx0cykKLSAgICAgICAgICAgICAgICAgICAgYWN0aW9uLmFjdGlvbkludGVudC5zZW5kKHRoaXMsIDAsIGZpbGxJbikKKyAgICAgICAgICAgICAgICAgICAgdmFsIGZpbGxJbkludGVudCA9IEludGVudCgpCisgICAgICAgICAgICAgICAgICAgIHZhbCByZXBseSA9IGlucHV0LnRleHQudG9TdHJpbmcoKQorICAgICAgICAgICAgICAgICAgICB2YWwgcmVzdWx0cyA9IEJ1bmRsZSgpLmFwcGx5IHsKKyAgICAgICAgICAgICAgICAgICAgICAgIHJlbW90ZUlucHV0cy5maXJzdE9yTnVsbCgpPy5sZXQgeyByZW1vdGVJbnB1dCAtPgorICAgICAgICAgICAgICAgICAgICAgICAgICAgIHB1dENoYXJTZXF1ZW5jZShyZW1vdGVJbnB1dC5yZXN1bHRLZXksIHJlcGx5KQorICAgICAgICAgICAgICAgICAgICAgICAgfQorICAgICAgICAgICAgICAgICAgICB9CisgICAgICAgICAgICAgICAgICAgIFJlbW90ZUlucHV0LmFkZFJlc3VsdHNUb0ludGVudChyZW1vdGVJbnB1dHMsIGZpbGxJbkludGVudCwgcmVzdWx0cykKKyAgICAgICAgICAgICAgICAgICAgYWN0aW9uLmFjdGlvbkludGVudC5zZW5kKHRoaXMsIDAsIGZpbGxJbkludGVudCkKICAgICAgICAgICAgICAgICB9Lm9uRmFpbHVyZSB7IHNob3dFcnJvcihpdC5tZXNzYWdlKSB9CiAgICAgICAgICAgICB9LnNldE5lZ2F0aXZlQnV0dG9uKCJDYW5jZWxhciIsIG51bGwpLnNob3coKQogICAgIH0K' | base64 --decode > /tmp/nextep-productivity-compile-fix.patch
           git -C nextep-source apply --check /tmp/nextep-productivity-compile-fix.patch
           git -C nextep-source apply /tmp/nextep-productivity-compile-fix.patch
           git -C nextep-source diff --check
