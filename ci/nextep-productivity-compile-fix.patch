@@ -1,0 +1,49 @@
+--- a/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/ExternalSearchPluginRegistry.kt
++++ b/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/ExternalSearchPluginRegistry.kt
+@@ -24,7 +24,7 @@
+             pm.queryIntentContentProviders(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()))
+         }.getOrDefault(emptyList())
+         return matches.mapNotNull { resolve ->
+-            val info = resolve.provider ?: return@mapNotNull null
++            val info = resolve.providerInfo ?: return@mapNotNull null
+             if (!info.exported || info.authority.isNullOrBlank()) return@mapNotNull null
+             val enabled = runCatching { info.metaData?.getBoolean(META_ENABLED, false) == true }.getOrDefault(false)
+             if (!enabled) return@mapNotNull null
+--- a/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/NotificationCenterActivity.kt
++++ b/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/NotificationCenterActivity.kt
+@@ -1,5 +1,6 @@
+ package io.github.lujinxin.nextep.productivity
+ 
++import android.app.Notification
+ import android.app.RemoteInput
+ import android.content.ClipData
+ import android.content.ClipboardManager
+@@ -68,7 +69,7 @@
+     }
+ 
+     private fun invokeAction(action: Notification.Action, sbn: StatusBarNotification) {
+-        val remoteInputs = action.remoteInputs.orEmpty()
++        val remoteInputs: Array<RemoteInput> = action.remoteInputs ?: emptyArray()
+         if (remoteInputs.isEmpty()) {
+             runCatching { action.actionIntent.send() }.onFailure { showError(it.message) }
+             return
+@@ -77,10 +78,15 @@
+         AlertDialog.Builder(this).setTitle("Responder a ${sbn.packageName}").setView(input)
+             .setPositiveButton("Enviar") { _, _ ->
+                 runCatching {
+-                    val fillIn = Intent()
+-                    val results = Bundle().apply { remoteInputs.firstOrNull()?.let { putCharSequence(it.resultKey, input.text.toString()) } }
+-                    RemoteInput.addResultsToIntent(remoteInputs, fillIn, results)
+-                    action.actionIntent.send(this, 0, fillIn)
++                    val fillInIntent = Intent()
++                    val reply = input.text.toString()
++                    val results = Bundle().apply {
++                        remoteInputs.firstOrNull()?.let { remoteInput ->
++                            putCharSequence(remoteInput.resultKey, reply)
++                        }
++                    }
++                    RemoteInput.addResultsToIntent(remoteInputs, fillInIntent, results)
++                    action.actionIntent.send(this, 0, fillInIntent)
+                 }.onFailure { showError(it.message) }
+             }.setNegativeButton("Cancelar", null).show()
+     }
