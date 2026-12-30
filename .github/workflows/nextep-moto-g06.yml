@@ -30,6 +30,7 @@ on:
       - 'ci/nextep-systemui-resource-fix.patch'
       - 'ci/nextep-productivity-patch.parts/**'
       - 'ci/nextep-productivity-compile-fix.patch'
+      - 'ci/nextep-productivity-audit-fixes.py'
   workflow_dispatch:
 
 permissions:
@@ -1575,6 +1576,13 @@ jobs:
           echo 'LS0tIGEvYXBwL3NyYy9tYWluL2tvdGxpbi9pby9naXRodWIvbHVqaW54aW4vbmV4dGVwL3Byb2R1Y3Rpdml0eS9OZVh0ZXBQcm9kdWN0aXZpdHlBY2Nlc3NpYmlsaXR5U2VydmljZS5rdAorKysgYi9hcHAvc3JjL21haW4va290bGluL2lvL2dpdGh1Yi9sdWppbnhpbi9uZXh0ZXAvcHJvZHVjdGl2aXR5L05lWHRlcFByb2R1Y3Rpdml0eUFjY2Vzc2liaWxpdHlTZXJ2aWNlLmt0CkBAIC0zOSwxNSArMzksMTggQEAKICAgICAgICAgcmV0dXJuIGZhbHNlCiAgICAgfQogCi0gICAgZnVuIHBlcmZvcm0oYWN0aW9uOiBTdHJpbmcpOiBCb29sZWFuID0gcGVyZm9ybUdsb2JhbEFjdGlvbih3aGVuIChhY3Rpb24ubG93ZXJjYXNlKCkpIHsKLSAgICAgICAgImJhY2siIC0+IEdMT0JBTF9BQ1RJT05fQkFDSwotICAgICAgICAiaG9tZSIgLT4gR0xPQkFMX0FDVElPTl9IT01FCi0gICAgICAgICJub3RpZmljYXRpb25zIiAtPiBHTE9CQUxfQUNUSU9OX05PVElGSUNBVElPTlMKLSAgICAgICAgInF1aWNrX3NldHRpbmdzIiAtPiBHTE9CQUxfQUNUSU9OX1FVSUNLX1NFVFRJTkdTCi0gICAgICAgICJyZWNlbnRzIiAtPiBHTE9CQUxfQUNUSU9OX1JFQ0VOVFMKLSAgICAgICAgInBvd2VyIiAtPiBHTE9CQUxfQUNUSU9OX1BPV0VSX0RJQUxPRwotICAgICAgICBlbHNlIC0+IHJldHVybiBmYWxzZQotICAgIH0pCisgICAgZnVuIHBlcmZvcm0oYWN0aW9uOiBTdHJpbmcpOiBCb29sZWFuIHsKKyAgICAgICAgdmFsIGdsb2JhbEFjdGlvbiA9IHdoZW4gKGFjdGlvbi5sb3dlcmNhc2UoKSkgeworICAgICAgICAgICAgImJhY2siIC0+IEdMT0JBTF9BQ1RJT05fQkFDSworICAgICAgICAgICAgImhvbWUiIC0+IEdMT0JBTF9BQ1RJT05fSE9NRQorICAgICAgICAgICAgIm5vdGlmaWNhdGlvbnMiIC0+IEdMT0JBTF9BQ1RJT05fTk9USUZJQ0FUSU9OUworICAgICAgICAgICAgInF1aWNrX3NldHRpbmdzIiAtPiBHTE9CQUxfQUNUSU9OX1FVSUNLX1NFVFRJTkdTCisgICAgICAgICAgICAicmVjZW50cyIgLT4gR0xPQkFMX0FDVElPTl9SRUNFTlRTCisgICAgICAgICAgICAicG93ZXIiIC0+IEdMT0JBTF9BQ1RJT05fUE9XRVJfRElBTE9HCisgICAgICAgICAgICBlbHNlIC0+IHJldHVybiBmYWxzZQorICAgICAgICB9CisgICAgICAgIHJldHVybiBwZXJmb3JtR2xvYmFsQWN0aW9uKGdsb2JhbEFjdGlvbikKKyAgICB9CiAKICAgICBmdW4gdGFwKHg6IEZsb2F0LCB5OiBGbG9hdCk6IEJvb2xlYW4gewogICAgICAgICBpZiAoeCA8IDAgfHwgeSA8IDApIHJldHVybiBmYWxzZQo=' | base64 --decode > /tmp/nextep-productivity-accessibility-fix.patch
           git -C nextep-source apply --check /tmp/nextep-productivity-accessibility-fix.patch
           git -C nextep-source apply /tmp/nextep-productivity-accessibility-fix.patch
+          git -C nextep-source diff --check
+
+      - name: Aplicar correcciones detectadas en la auditoría de productividad
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 build-recipe/ci/nextep-productivity-audit-fixes.py
           git -C nextep-source diff --check
           grep -F 'versionCode = 35' nextep-source/app/build.gradle.kts
           grep -F 'versionName = "2.3.7-moto-g06-es-glass-panes43-productivity"' nextep-source/app/build.gradle.kts
