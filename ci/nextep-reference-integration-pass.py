@@ -58,6 +58,25 @@ patch_file = Path("/tmp/nextep-reference-integration-2.5.0.patch")
 patch_file.write_bytes(patch)
 run_git("apply", "--check", str(patch_file))
 run_git("apply", "--whitespace=error", str(patch_file))
+
+# Kotlin 2.x rejects a bound extension/member reference when both symbols have
+# the same name. Use an explicit lambda at this Cursor call site.
+plugin_file = ROOT / "app/src/main/kotlin/io/github/lujinxin/nextep/productivity/ExternalSearchPluginRegistry.kt"
+plugin_text = plugin_file.read_text(encoding="utf-8")
+bad_cursor_ref = "?.let(cursor::getStringOrNull).orEmpty()"
+good_cursor_ref = "?.let { index -> cursor.getStringOrNull(index) }.orEmpty()"
+require(plugin_text.count(bad_cursor_ref) == 1, "Expected ambiguous Cursor extension reference was not found exactly once")
+plugin_file.write_text(plugin_text.replace(bad_cursor_ref, good_cursor_ref), encoding="utf-8")
+
+# JSONObject supports nullable values; reflect that accurately in the return
+# type rather than forcing a nullable pagination cursor into Map<String, Any>.
+accessibility_file = ROOT / "app/src/main/kotlin/io/github/lujinxin/nextep/productivity/NeXtepProductivityAccessibilityService.kt"
+accessibility_text = accessibility_file.read_text(encoding="utf-8")
+bad_map_signature = "fun readSnapshotText(snapshotId: String, elementHandle: String, offset: Int = 0, maxChars: Int = 500): Map<String, Any> {"
+good_map_signature = "fun readSnapshotText(snapshotId: String, elementHandle: String, offset: Int = 0, maxChars: Int = 500): Map<String, Any?> {"
+require(accessibility_text.count(bad_map_signature) == 1, "Expected snapshot text signature was not found exactly once")
+accessibility_file.write_text(accessibility_text.replace(bad_map_signature, good_map_signature), encoding="utf-8")
+
 run_git("diff", "--check")
 
 # Keep the audit report outside the Git patch because the NeXtep upstream
