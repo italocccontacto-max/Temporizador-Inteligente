@@ -45,6 +45,7 @@ on:
       - 'ci/nextep-universal-search-ranking-pass.py'
       - 'ci/nextep-reference-integration.parts/**'
       - 'ci/nextep-reference-integration-pass.py'
+      - 'ci/nextep-reference-integration.md'
   workflow_dispatch:
 
 permissions:
