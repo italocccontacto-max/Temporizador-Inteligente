@@ -60,6 +60,14 @@ run_git("apply", "--check", str(patch_file))
 run_git("apply", "--whitespace=error", str(patch_file))
 run_git("diff", "--check")
 
+# Keep the audit report outside the Git patch because the NeXtep upstream
+# .gitignore intentionally excludes docs/*.md from patch generation.
+report_source = RECIPE / "nextep-reference-integration.md"
+report_destination = ROOT / "docs/REFERENCE_PROJECT_INTEGRATION.md"
+require(report_source.is_file(), "Reference integration report source is missing")
+report_destination.parent.mkdir(parents=True, exist_ok=True)
+report_destination.write_text(report_source.read_text(encoding="utf-8"), encoding="utf-8")
+
 gradle_text = gradle.read_text(encoding="utf-8")
 module_text = module_prop.read_text(encoding="utf-8")
 manifest_text = manifest.read_text(encoding="utf-8")
