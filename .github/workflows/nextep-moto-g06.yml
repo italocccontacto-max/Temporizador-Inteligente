@@ -1,4 +1,4 @@
-# v2.4.2 desktop/search/notifications and MCP MRTR fix — 2026-12-30
+# v2.5.0 integration adaptada de Taskbar, Kvaesitso, SmartDock y MagicDesk — 2026-12-31
 name: Build NeXtep para Moto G06 — GLASS naranja
 
 on:
@@ -11,6 +11,7 @@ on:
       - feat/nextep-source-no-about-20261227
       - fix/nextep-scenes-protocol-v2.3.5-20261227
       - feat/nextep-productivity-suite-20261229
+      - feat/nextep-reference-integration-2.5.0
     paths:
       - '.github/workflows/nextep-moto-g06.yml'
       - 'ci/patch.parts/**'
@@ -42,6 +43,8 @@ on:
       - 'ci/nextep-notification-remoteinput-pass.py'
       - 'ci/nextep-mcp-mrtr-retry-fix.py'
       - 'ci/nextep-universal-search-ranking-pass.py'
+      - 'ci/nextep-reference-integration.parts/**'
+      - 'ci/nextep-reference-integration-pass.py'
   workflow_dispatch:
 
 permissions:
@@ -1729,6 +1732,20 @@ jobs:
           grep -F 'versionCode = 40' nextep-source/app/build.gradle.kts
           echo 'PASS: ranked global search with accent normalization, fuzzy typo handling and truthful as-built documentation.'
 
+      - name: Integrar código adaptado de Taskbar, Kvaesitso, SmartDock y MagicDesk
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 build-recipe/ci/nextep-reference-integration-pass.py
+          git -C nextep-source diff --check
+          grep -F 'versionName = "2.5.0-moto-g06-reference-integration"' nextep-source/app/build.gradle.kts
+          grep -F 'versionCode = 41' nextep-source/app/build.gradle.kts
+          grep -F 'android.intent.category.HOME' nextep-source/app/src/main/AndroidManifest.xml
+          grep -F 'class GlobalDockService' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/GlobalDockService.kt
+          grep -F 'class ExternalSearchPluginRegistry' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/ExternalSearchPluginRegistry.kt
+          grep -F 'class McpUiSnapshotPolicy' nextep-source/app/src/main/kotlin/io/github/lujinxin/nextep/productivity/McpUiSnapshotPolicy.kt
+          echo 'PASS: reference integration applied, source contracts and Moto G06 build metadata validated.'
+
       - name: Empaquetar el proyecto completo con fuentes y recursos (sin Acerca de)
         shell: bash
         working-directory: nextep-source
@@ -1889,7 +1906,7 @@ jobs:
         if: steps.unit_tests.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: NeXtep-2.4.2-UnitTestReports
+          name: NeXtep-2.5.0-UnitTestReports
           path: nextep-source/app/build/test-results/testDebugUnitTest/TEST-*.xml
           if-no-files-found: error
           retention-days: 14
@@ -1905,9 +1922,9 @@ jobs:
           test -s "$apk"
           bt="$ANDROID_HOME/build-tools/36.0.0"
           "$bt/aapt" dump badging "$apk" | tee /tmp/apk-badging.txt
-          grep -F "package: name='io.github.lujinxin.nextep' versionCode='40' versionName='2.4.2-moto-g06-es-glass-panes43-productivity'" /tmp/apk-badging.txt
-          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'version=2.4.2-moto-g06-es-glass-panes43-productivity'
-          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'versionCode=40'
+          grep -F "package: name='io.github.lujinxin.nextep' versionCode='41' versionName='2.5.0-moto-g06-reference-integration'" /tmp/apk-badging.txt
+          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'version=2.5.0-moto-g06-reference-integration'
+          unzip -p "$apk" META-INF/xposed/module.prop | grep -Fx 'versionCode=41'
           "$bt/aapt" dump resources "$apk" | tee /tmp/apk-resources.txt >/dev/null
           grep -F 'nextep_glass_backdrop' /tmp/apk-resources.txt
           "$bt/zipalign" -c -v 4 "$apk"
@@ -1915,10 +1932,10 @@ jobs:
           sha256sum "$apk" | tee /tmp/apk-sha256.txt
           stat -c 'Tamaño del APK: %s bytes' "$apk" | tee /tmp/apk-size.txt
           {
-            echo '## NeXtep Moto G06 — 2.4.2 Desktop + Search + Notifications + MRTR + SystemUI + GLASS/VFX'
+            echo '## NeXtep Moto G06 — 2.5.0 Reference Integration + Desktop + Search + Notifications + MCP + SystemUI + GLASS/VFX'
             echo '- Código upstream: `73b111f01e5556d84a7acbd680081d78bf9b5379`'
             echo '- Paquete: `io.github.lujinxin.nextep`'
-            echo '- Versión: `2.4.2-moto-g06-es-glass-panes43-productivity` (versionCode 40)'
+            echo '- Versión: `2.5.0-moto-g06-reference-integration` (versionCode 41)'
             echo '- Localización: verificador español ejecutado'
             echo '- Interfaz: GLASS compacto, temas claro/oscuro, fondo WebP original y VFX ambientales ligeros'
             echo '- Alcance: GLASS + VFX + Canvas con límites de viewport corregidos + invalidación del Dock tras cambios de escena + miniaturas privadas y cuotas del portapapeles'
@@ -1931,7 +1948,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: NeXtep-Moto-G06-Android15-Workbench43-GLASS-2.4.2-FIRMWARE-202-8-debug-APK
+          name: NeXtep-Moto-G06-Android15-GLASS-2.5.0-REFERENCE-INTEGRATION-debug-APK
           path: nextep-source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: warn
           retention-days: 14
